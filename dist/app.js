@@ -3,6 +3,8 @@ import { cableGuide, testGuide } from './guidance.js';
 import { LabScene } from './scene.js';
 import { trayGesture } from './tray-gesture.js';
 import { MechanicalAudio } from './sound.js';
+import { icon, wireIcon } from './icons.js';
+import { schematicSVG, connectionTable } from './schematic.js';
 import { initUI } from './ui.js';
 const sounds = new MechanicalAudio();
 document.addEventListener('pointerdown', () => sounds.unlock(), { capture: true });
@@ -52,6 +54,17 @@ const parts = {
     crimper: ['Alicate de crimpagem', '⋈'],
   };
 const KEY = 'painel-industrial-3d-v1';
+/* Cores de condutor (IEC 60204-1, a confirmar na norma adotada pela escola):
+   comando em corrente contínua = azul; potência = preto; comando CA = vermelho;
+   intertravamento com alimentação externa = laranja. Este painel é de comando 24 Vcc. */
+const WIRE_COLORS = [
+  ['#2f6fd0', 'Azul', 'Comando 24 Vcc'],
+  ['#c0392b', 'Vermelho', 'Comando CA'],
+  ['#2d2d2d', 'Preto', 'Potência'],
+  ['#e87945', 'Laranja', 'Intertravamento'],
+];
+const WIRE_CONTROL_DC = WIRE_COLORS[0][0];
+const wireColorName = c => WIRE_COLORS.find(w => w[0] === c)?.[1] || 'cor livre';
 let s = {
     schema: 2,
     mounts: {},
@@ -62,7 +75,7 @@ let s = {
     held: null,
     tool: 'hand',
     active: null,
-    color: '#e87945',
+    color: WIRE_CONTROL_DC,
     selected: null,
     step: 0,
     power: false,
@@ -96,6 +109,7 @@ try {
       held: null,
       tool: 'hand',
     };
+    if (!WIRE_COLORS.some(w => w[0] === s.color)) s.color = WIRE_CONTROL_DC;
     if (saved.schema !== 2) {
       try {
         localStorage.setItem(KEY + '-backup-v1', JSON.stringify(saved));
@@ -213,31 +227,23 @@ function renderUI() {
   if (tab === 'parts') {
     if (s.pending) {
       html +=
-        item('ferrule', 'Terminal tubular', '▰') +
-        item('label:' + s.pending.code, s.pending.code, '▱', 'Etiqueta');
+        item('ferrule', 'Terminal tubular', icon('ferrule')) +
+        item('label:' + s.pending.code, s.pending.code, icon('label'), 'Etiqueta');
     } else if (s.active) {
       if (['S0', 'S1'].includes(s.active))
-        html += item('flange', 'Flange', '▣') + item('NF', 'Bloco NF', '▥') + item('NA', 'Bloco NA', '▥');
-      for (const id of Object.keys(parts)) html += item('label:' + id, id, '▱', 'Etiqueta');
+        html +=
+          item('flange', 'Flange', icon('flange')) +
+          item('NF', 'Bloco NF', icon('NF')) +
+          item('NA', 'Bloco NA', icon('NA'));
+      for (const id of Object.keys(parts)) html += item('label:' + id, id, icon('label'), 'Etiqueta');
     }
     for (const [id, name] of Object.entries(parts))
-      html += item(
-        'body:' + id,
-        id,
-        id === 'KM1' ? '▦' : id === 'FT1' ? '▤' : id === 'S0' ? '●' : '●',
-        name,
-        s.installed.includes(id),
-      );
+      html += item('body:' + id, id, icon(id), name, s.installed.includes(id));
   }
-  if (tab === 'tools') for (const [id, [name, icon]] of Object.entries(tools)) html += item(id, name, icon);
+  if (tab === 'tools') for (const [id, [name]] of Object.entries(tools)) html += item(id, name, icon(id));
   if (tab === 'wires') {
-    for (const [c, name] of [
-      ['#e87945', 'Laranja'],
-      ['#4795cd', 'Azul'],
-      ['#344450', 'Preto'],
-    ])
-      html += item('wire:' + c, name, '∿', 'Fio de comando');
-    html += item('remove', 'Remover fio', '⌫');
+    for (const [c, name, use] of WIRE_COLORS) html += item('wire:' + c, name, wireIcon(c), use);
+    html += item('remove', 'Remover fio', icon('remove'));
   }
   $('items').innerHTML = html;
   $('items').dataset.tab = tab;
@@ -576,6 +582,17 @@ function wireAction(op, end, extra = {}) {
   if (r.complete) {
     const w = s.pending;
     s.wires.push([w.a, w.b, w.color]);
+    if (w.color !== WIRE_CONTROL_DC) {
+      const warn =
+        'Cor fora do padrão: ' +
+        w.code +
+        ' está ' +
+        wireColorName(w.color).toLowerCase() +
+        '. Comando 24 Vcc usa fio azul (IEC 60204-1 — confirmar na norma adotada).';
+      ui.toast(warn, 'error');
+      ui.countError();
+      log('Aviso: ' + warn);
+    }
     s.wireMeta[M.key(w.a, w.b)] = { code: w.code, path: w.path };
     s.pending = null;
     invalidate();
@@ -899,6 +916,28 @@ function pulse(id, prop) {
     if (s[prop]) setCommand(prop, false);
   };
 }
+function zoomSchematic(fig) {
+  const ov = document.createElement('div');
+  ov.className = 'schematic-zoom';
+  ov.innerHTML = fig.outerHTML + '<button aria-label="Fechar esquema">×</button>';
+  const close = () => {
+    ov.remove();
+    document.removeEventListener('keydown', onKey, true);
+  };
+  const onKey = e => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      close();
+    }
+  };
+  ov.onclick = close;
+  document.addEventListener('keydown', onKey, true);
+  $('lab').appendChild(ov);
+}
+function wireCell(c) {
+  if (!c) return '';
+  return `<i class="sw" style="background:${c}"></i>${wireColorName(c)}${c === WIRE_CONTROL_DC ? '' : ' ⚠'}`;
+}
 function reference(kind = 'doc') {
   const ref = $('reference');
   ref.hidden = false;
@@ -915,8 +954,12 @@ function reference(kind = 'doc') {
   $('refContent').innerHTML =
     kind === 'log'
       ? `<h3>Testes do comando</h3>${stages.map(([id, t]) => '<p>' + (s.tests.includes(id) ? '✓ ' : '○ ') + t + '</p>').join('')}<h3>Operações recentes</h3>${s.logs.map(l => '<p>' + l + '</p>').join('')}`
-      : `<h3>Partida direta com retenção</h3><p>Comando 24 Vcc. Parada NF e proteção NF em série. Partida NA e contato de retenção NA em paralelo. A bobina retorna a 0 V.</p><p><b>Montagem:</b> monte KM1, FT1, botoeiras e os quatro blocos no trilho. X1 distribui +24 V; X2 distribui 0 V. X3 reúne o potencial após FT1:96; X4 reúne a partida/retenção antes de KM1:A1. Cada bloco tem seis pontos internamente comuns, porém os quatro blocos são isolados entre si. Não há ponte entre X1 e X2.</p><h3>Fiação pelo percurso físico</h3><ol><li>Consulte a tabela e escolha um fio em Cabos. Toque nos bornes de origem e destino; esses pontos são referências, sem conexão elétrica nesta fase.</li><li>Pegue a ponta na origem e conduza o cabo pelas canaletas até o destino. O cabo aparece à medida que você avança. Solte para pausar, ajuste a câmera e retome na ponta. Fora da canaleta, o avanço é interrompido. Mostrar dica revela a trilha completa; Recomeçar percurso permite outra tentativa.</li><li>Na bancada, corte na marca e decape A e B. A referência de bloco é a família PTFIX de seis conexões push-in, montada em adaptador DIN. Para esta família, a faixa de decapagem dos pontos de 2,5 mm² é 8–10 mm; a animação simplifica a regulagem. Os demais componentes exigem sua própria ficha técnica.</li><li>Aplique um terminal tubular em cada ponta, crimpe e identifique. Use terminais compatíveis com o condutor e com o borne.</li><li>Após definir o percurso, prepare as duas pontas na bancada. O trajeto da porta inclui o laço flexível e as fixações de alívio de tração já representados.</li><li>Pegue cada ponta e insira no ponto da tabela. Nos blocos X1–X4, a conexão push-in fixa a ponta por inserção. Nos dispositivos com parafuso, pegue a chave e mantenha pressionado até concluir o aperto.</li><li>Após conferir todos os fios, toque na canaleta para encaixar as tampas. Use Verificar etapa e realize os testes do comando.</li><li>Há um condutor por ponto. Use as saídas individuais dos blocos; não coloque vários fios no mesmo parafuso da fonte ou de KM1.</li></ol><p>A canaleta organiza os fios, sem criar conexão elétrica. As junções elétricas são feitas dentro dos blocos. O encaminhamento exige seguir o trajeto físico com tolerância de movimento; a colocação no fundo da canaleta é simplificada. O comprimento é representado pelo percurso visual, sem escala dimensional validada. Fonte de 24 V protegida e equipotencialização do gabinete/porta são condições pré-montadas deste recorte. O circuito de potência e a ligação da fonte à rede não são executados nesta prática.</p><p>Referências: <a href="https://www.phoenixcontact.com/en-us/products/distributor-terminal-block-ptfix-6x25-bk-3273278?type=pdf" target="_blank" rel="noopener">PTFIX 6X2,5 — dados de conexão</a>; <a href="https://www.phoenixcontact.com/en-pc/products/control-cabinet-accessories/cable-routing-and-cable-protection" target="_blank" rel="noopener">encaminhamento e passagem para portas</a>. As geometrias são didáticas, sem representar certificação do conjunto. Bitola, proteção, capacidade e torque de um painel físico dependem do projeto e dos modelos efetivamente empregados.</p><table><thead><tr><th>Fio</th><th>Origem</th><th>Destino</th></tr></thead><tbody>${M.required.map((w, i) => '<tr><td>C' + String(i + 1).padStart(2, '0') + '</td><td>' + names[w[0]] + '</td><td>' + names[w[1]] + '</td></tr>').join('')}</tbody></table><p>O circuito de potência do motor não faz parte deste recorte. Os modelos 3D são representações geométricas dos componentes.</p><p><b>VR:</b> no navegador do headset, use Entrar em VR. Aponte com um dos controles e pressione o gatilho para operar. Segure para levar uma peça ao encaixe, apertar um parafuso ou conduzir o cabo pelas canaletas. Solte o gatilho para pausar; mire na ponta para retomar. A bancada lateral oferece componentes, ferramentas e material técnico. As posições Painel, Bancada e Porta são mudanças instantâneas; Recentralizar retorna à frente do painel. Use Sair de VR para voltar ao modo convencional. Esta versão utiliza os controles rastreados.</p><p><b>Câmera:</b> arraste para girar; Shift + arrastar ou dois dedos para deslocar; roda do mouse ou pinça para ampliar. Use Alternar visão, no menu, para enquadrar o painel, os bornes ou a bancada.</p>`;
+      : `<h3>Esquema elétrico</h3>${schematicSVG(s.wires, M.required, M.key).html}<h3>Partida direta com retenção</h3><p>Comando 24 Vcc. Parada NF e proteção NF em série. Partida NA e contato de retenção NA em paralelo. A bobina retorna a 0 V.</p><p><b>Montagem:</b> monte KM1, FT1, botoeiras e os quatro blocos no trilho. X1 distribui +24 V; X2 distribui 0 V. X3 reúne o potencial após FT1:96; X4 reúne a partida/retenção antes de KM1:A1. Cada bloco tem seis pontos internamente comuns, porém os quatro blocos são isolados entre si. Não há ponte entre X1 e X2.</p><h3>Fiação pelo percurso físico</h3><ol><li>Consulte a tabela e escolha um fio em Cabos. Toque nos bornes de origem e destino; esses pontos são referências, sem conexão elétrica nesta fase.</li><li>Pegue a ponta na origem e conduza o cabo pelas canaletas até o destino. O cabo aparece à medida que você avança. Solte para pausar, ajuste a câmera e retome na ponta. Fora da canaleta, o avanço é interrompido. Mostrar dica revela a trilha completa; Recomeçar percurso permite outra tentativa.</li><li>Na bancada, corte na marca e decape A e B. A referência de bloco é a família PTFIX de seis conexões push-in, montada em adaptador DIN. Para esta família, a faixa de decapagem dos pontos de 2,5 mm² é 8–10 mm; a animação simplifica a regulagem. Os demais componentes exigem sua própria ficha técnica.</li><li>Aplique um terminal tubular em cada ponta, crimpe e identifique. Use terminais compatíveis com o condutor e com o borne.</li><li>Após definir o percurso, prepare as duas pontas na bancada. O trajeto da porta inclui o laço flexível e as fixações de alívio de tração já representados.</li><li>Pegue cada ponta e insira no ponto da tabela. Nos blocos X1–X4, a conexão push-in fixa a ponta por inserção. Nos dispositivos com parafuso, pegue a chave e mantenha pressionado até concluir o aperto.</li><li>Após conferir todos os fios, toque na canaleta para encaixar as tampas. Use Verificar etapa e realize os testes do comando.</li><li>Há um condutor por ponto. Use as saídas individuais dos blocos; não coloque vários fios no mesmo parafuso da fonte ou de KM1.</li></ol><p>A canaleta organiza os fios, sem criar conexão elétrica. As junções elétricas são feitas dentro dos blocos. O encaminhamento exige seguir o trajeto físico com tolerância de movimento; a colocação no fundo da canaleta é simplificada. O comprimento é representado pelo percurso visual, sem escala dimensional validada. Fonte de 24 V protegida e equipotencialização do gabinete/porta são condições pré-montadas deste recorte. O circuito de potência e a ligação da fonte à rede não são executados nesta prática.</p><p>Referências: <a href="https://www.phoenixcontact.com/en-us/products/distributor-terminal-block-ptfix-6x25-bk-3273278?type=pdf" target="_blank" rel="noopener">PTFIX 6X2,5 — dados de conexão</a>; <a href="https://www.phoenixcontact.com/en-pc/products/control-cabinet-accessories/cable-routing-and-cable-protection" target="_blank" rel="noopener">encaminhamento e passagem para portas</a>. As geometrias são didáticas, sem representar certificação do conjunto. Bitola, proteção, capacidade e torque de um painel físico dependem do projeto e dos modelos efetivamente empregados.</p>${connectionTable(s.wires, M.required, names, wireCell)}<p>O circuito de potência do motor não faz parte deste recorte. Os modelos 3D são representações geométricas dos componentes.</p><p><b>VR:</b> no navegador do headset, use Entrar em VR. Aponte com um dos controles e pressione o gatilho para operar. Segure para levar uma peça ao encaixe, apertar um parafuso ou conduzir o cabo pelas canaletas. Solte o gatilho para pausar; mire na ponta para retomar. A bancada lateral oferece componentes, ferramentas e material técnico. As posições Painel, Bancada e Porta são mudanças instantâneas; Recentralizar retorna à frente do painel. Use Sair de VR para voltar ao modo convencional. Esta versão utiliza os controles rastreados.</p><p><b>Câmera:</b> arraste para girar; Shift + arrastar ou dois dedos para deslocar; roda do mouse ou pinça para ampliar. Use Alternar visão, no menu, para enquadrar o painel, os bornes ou a bancada.</p>`;
 }
+$('refContent').addEventListener('click', e => {
+  const fig = e.target.closest('.schematic');
+  if (fig) zoomSchematic(fig);
+});
 function toggleDoor() {
   if (!ready) return;
   const open = scene.doorTarget === 0;
@@ -1092,6 +1135,8 @@ $('verify').onclick = () => {
       );
       return;
     }
+    const off = s.wires.filter(w => w[2] !== WIRE_CONTROL_DC).length;
+    if (off) log('Atenção: ' + off + ' condutor(es) fora da cor padrão do comando 24 Vcc.');
     if (!s.covers) {
       status('Toque na canaleta para encaixar as tampas após conferir a fiação.');
       return;

@@ -34,6 +34,14 @@ Versão com VR publicada a partir do commit `6a4a890c86246da7fa2bfe575600c19dea7
 
 Three.js e seus componentes mantêm a licença em `dist/vendor/THREE-LICENSE.txt`.
 
+## Versão 1.2.0 · ângulos, cores, miniaturas e esquema
+
+- **Alternar visão** abre a lista de ângulos (o atual fica destacado) e Abrir/Fechar porta; a barra de câmera foi removida.
+- **Cores de fio** conforme a IEC 60204-1 (a confirmar na norma adotada): comando 24 Vcc = azul; vermelho, preto e laranja ficam disponíveis, mas uma cor fora do padrão gera aviso.
+- **Miniaturas vetoriais** na bandeja (componentes, blocos, ferramentas e cabos) em `dist/icons.js`.
+- **Modelos 3D**: contator com os seis bornes de potência numerados, fonte PS1 em trilho DIN com bornes e LED DC OK, marcações I/O nas botoeiras.
+- **Esquema elétrico** em escada (`dist/schematic.js`) no Material técnico, com ligações feitas em verde, e tabela de ligações com cor e ✓.
+
 ## Versão 1.1.0 · interface e ambiente
 
 - **Código legível:** `dist/*.js`, `dist/*.css` e `dist/index.html` formatados com Prettier (`.prettierrc.json`). A interface nova está em módulos próprios: `ui.js` (objetivo, tutorial, conclusão, avisos, FPS), `progress.js` (etapas, subetapas e contagens, com `test-progress.cjs`) e `environment.js` (oficina 3D).

@@ -410,8 +410,20 @@ export class LabScene {
     box(p, -0.95, 1.94, 0.09, 0.29, 0.43, 0.17, '#acbecb', 0.6);
     box(p, -0.95, 1.94, 0.18, 0.26, 0.4, 0.02, '#d6e0e7', 0.4);
     for (let i = 0; i < 9; i++) box(p, -1.055 + i * 0.026, 1.98, 0.194, 0.009, 0.2, 0.005, '#4e697c');
+    /* Fonte fixada em trilho DIN, com bornes de entrada (L N PE) e saída (+V −V), LED DC OK e ajuste de tensão. */
+    box(p, -0.95, 1.745, 0.012, 0.5, 0.035, 0.012, '#c6c9cc', 0.5);
+    for (const dx of [-0.2, 0.2]) box(p, -0.95 + dx, 1.745, 0.019, 0.07, 0.01, 0.004, '#7f858b');
+    for (let i = 0; i < 3; i++) {
+      box(p, -1.02 + i * 0.045, 2.135, 0.17, 0.03, 0.03, 0.03, '#2d3a44');
+      box(p, -0.9 + i * 0.035 + 0.045, 1.755, 0.17, 0.026, 0.03, 0.03, '#2d3a44');
+    }
+    cyl(p, -0.9, 2.0, 0.196, 0.012, 0.006, '#2aa84a', 'z', 0.3);
+    label(p, 'DC OK', -0.9, 2.03, 0.2, 0.08, 0.022);
+    cyl(p, -1.0, 2.0, 0.196, 0.014, 0.008, '#e0a21a', 'z', 0.6);
     label(p, 'PS1 · 24 Vcc', -0.95, 2.09, 0.199, 0.24, 0.04);
     label(p, 'FONTE CC', -0.95, 1.82, 0.199, 0.22, 0.036);
+    label(p, 'L N PE', -1.0, 2.105, 0.2, 0.1, 0.02);
+    label(p, '+V  −V', -0.9, 1.78, 0.2, 0.1, 0.02);
   }
   makeLamps() {
     this.lampMeshes = [];
@@ -594,8 +606,18 @@ export class LabScene {
       for (const side of [-1, 1])
         for (let i = 0; i < 7; i++)
           box(g, side * 0.153, -0.12 + i * 0.04, 0.015, 0.006, 0.016, 0.1, '#101b22');
-      for (const yy of [-0.155, 0.155])
-        for (let i = 0; i < 5; i++) screw(g, -0.11 + i * 0.055, yy, 0.125, null, false, 0.016);
+      /* Polos de potência: L1/L3/L5 em cima e T1/T2/T3 embaixo (6 bornes, 3 polos), sem uso neste comando. */
+      [
+        ['1/L1', '3/L2', '5/L3', 0.155],
+        ['2/T1', '4/T2', '6/T3', -0.155],
+      ].forEach(([a, b, c, yy]) =>
+        [a, b, c].forEach((n, i) => {
+          const x = -0.1 + i * 0.062;
+          box(g, x, yy, 0.108, 0.04, 0.05, 0.03, '#161f26');
+          screw(g, x, yy, 0.126, null, false, 0.016);
+          label(g, n, x, yy + (yy > 0 ? 0.04 : -0.04), 0.12, 0.05, 0.022, '#243541', '#cbd2d6');
+        }),
+      );
       label(g, 'CWC', -0.055, 0.085, 0.115, 0.12, 0.04, '#36566f', '#d0d1c8');
       label(g, '24 Vcc', -0.04, -0.075, 0.116, 0.16, 0.035, '#375a70', '#d0d1c8');
       box(g, 0.065, 0.015, 0.125, 0.065, 0.07, 0.024, '#445f74');
@@ -686,6 +708,15 @@ export class LabScene {
     const b = cyl(parent, x, y, 0.085, 0.061, 0.04, id === 'S0' ? '#a93d37' : '#297955', 'z', 0.1);
     b.userData.action = { kind: 'button', id };
     face.userData.action = { kind: 'button', id };
+    /* Marcação normalizada: parada = O (vermelho), partida = I (verde). */
+    const marks =
+      id === 'S0'
+        ? [
+            cyl(parent, x, y, 0.1055, 0.022, 0.004, '#f4f4f4', 'z', 0.1),
+            cyl(parent, x, y, 0.1075, 0.014, 0.004, '#a93d37', 'z', 0.1),
+          ]
+        : [box(parent, x, y, 0.1055, 0.012, 0.045, 0.004, '#f4f4f4')];
+    marks.forEach(m => (m.userData.action = { kind: 'button', id }));
     label(parent, id, x, y - 0.19, 0.027, 0.11, 0.035);
   }
   slot(parent, id, x, y, z, w, h, back = false) {
