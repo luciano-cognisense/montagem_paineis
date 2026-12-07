@@ -53,7 +53,7 @@ const TUTORIAL = [
     art: 'camera',
     title: 'Ajuste da câmera',
     sub: 'Ver o painel de qualquer ângulo',
-    text: 'Computador: arraste com o botão esquerdo para girar, com o direito para mover e use a roda para ampliar. Toque: um dedo gira; dois dedos movem e ampliam. Os botões Geral, Painel, Bornes e Bancada levam a câmera aos pontos de trabalho.',
+    text: 'Computador: arraste com o botão esquerdo para girar, com o direito para mover e use a roda para ampliar. Toque: um dedo gira; dois dedos movem e ampliam. A câmera só se move quando você pede: o botão Alternar visão, no menu, percorre Geral, Painel, Bornes e Bancada.',
   },
   {
     art: 'tray',
@@ -282,9 +282,14 @@ export function initUI({ getScene, getState, getContext, onReset }) {
   ];
   let view = 0;
   $('camCycle').onclick = () => {
-    view = (view + 1) % views.length;
-    getScene().fit(views[view][0]);
-    toast(views[view][1], 'info');
+    const list = views.slice(),
+      st = getState();
+    if (st.pending && !st.pending.state.routed) list.push(['cable', 'Percurso do cabo']);
+    view = (view + 1) % list.length;
+    const [mode, name] = list[view];
+    if (mode === 'cable') getScene().fitCableRoute();
+    else getScene().fit(mode);
+    toast(name, 'info');
     $('lab').classList.remove('menu-open');
   };
   $('hintMenu').onclick = () => {
