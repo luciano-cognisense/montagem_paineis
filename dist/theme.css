@@ -740,3 +740,107 @@ footer {
     min-width: 0;
   }
 }
+
+/* Miniaturas vetoriais da bandeja */
+.item .item-icon {
+  display: block;
+  line-height: 0;
+}
+.item .item-icon svg {
+  display: block;
+  width: 58px;
+  height: 40px;
+}
+.item {
+  min-height: 86px;
+}
+@media (max-width: 720px), (max-height: 600px) {
+  .item .item-icon svg {
+    width: 46px;
+    height: 32px;
+  }
+  .item {
+    min-height: 72px;
+  }
+}
+
+/* Esquema elétrico e tabela de ligações */
+#refContent .schematic {
+  margin: 0 0 12px;
+  background: #fff;
+  border: 1px solid #c9ccd1;
+  border-radius: 8px;
+  padding: 6px;
+}
+#refContent .schematic svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+#refContent .schematic figcaption {
+  font-size: 12px;
+  color: #444;
+  padding: 4px 4px 2px;
+}
+#refContent table.wiring td.state {
+  text-align: center;
+  font-weight: 700;
+  color: #8a919b;
+}
+#refContent table.wiring tr.ok td.state {
+  color: #1f9d55;
+}
+#refContent .sw {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 5px;
+  vertical-align: -1px;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+}
+#refContent .schematic {
+  cursor: zoom-in;
+}
+#refContent .schematic figcaption::after {
+  content: ' Toque para ampliar.';
+}
+.schematic-zoom {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(20, 24, 28, 0.82);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  cursor: zoom-out;
+}
+.schematic-zoom .schematic {
+  margin: 0;
+  width: min(1100px, 96vw);
+  background: #fff;
+  border-radius: 10px;
+  padding: 10px;
+}
+.schematic-zoom .schematic svg {
+  width: 100%;
+  height: auto;
+  max-height: 80vh;
+}
+.schematic-zoom figcaption {
+  font: 13px sans-serif;
+  color: #333;
+}
+.schematic-zoom button {
+  position: absolute;
+  top: 14px;
+  right: 18px;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  border: 0;
+  font-size: 26px;
+  background: #1ba3c0;
+  color: #fff;
+}
