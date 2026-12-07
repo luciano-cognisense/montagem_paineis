@@ -118,6 +118,7 @@ const ui = initUI({
   getState: () => s,
   getContext: () => ({ parts, names, required: M.required, inspect: M.inspect }),
   onReset: () => $('reset').click(),
+  toggleDoor: () => toggleDoor(),
 });
 function status(text) {
   $('status').textContent = text;
@@ -1217,7 +1218,8 @@ $('menu').onclick = () => {
   else $('lab').classList.toggle('menu-collapsed');
 };
 $('resources').onclick = e => {
-  if (e.target.closest('button')) $('lab').classList.remove('menu-open');
+  if (e.target.closest('button') && !e.target.closest('#camCycle, #viewMenu'))
+    $('lab').classList.remove('menu-open');
 };
 $('commandsToggle').onclick = () => {
   const open = $('lab').classList.toggle('commands-open');
