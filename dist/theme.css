@@ -1,0 +1,676 @@
+/* Tema "Laboratório Digital": identidade visual alinhada ao laboratório de inversores de frequência.
+   Carregado depois de style.css; só sobrepõe cores, formas e posições. */
+:root {
+  --bar: #2260d3;
+  --dark: #2b2b2b;
+  --dark-2: #363636;
+  --cyan: #1ba3c0;
+  --cyan-2: #158aa3;
+  --paper: #e6e6e6;
+  --ink: #1f1f1f;
+  --ok: #22c55e;
+  --bar-h: 44px;
+  --foot-h: 30px;
+}
+body {
+  font-family: 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  background: #d7dde0;
+}
+
+/* ---------- Barra superior azul ---------- */
+header {
+  height: var(--bar-h);
+  padding: 0 20px;
+  gap: 16px;
+  background: var(--bar);
+  color: #fff;
+  pointer-events: auto;
+  z-index: 20;
+  box-shadow: 0 2px 6px #0003;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  letter-spacing: 0;
+  font-size: 14px;
+}
+.brand-name {
+  font-size: 18px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.brand-sep {
+  width: 1px;
+  height: 28px;
+  background: #fff;
+  opacity: 0.85;
+}
+.brand-sub {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.lab-title {
+  margin-left: 18px;
+  font-size: 13px;
+  color: #dbe7ff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lab-title em {
+  font-style: normal;
+  margin-left: 10px;
+  padding: 2px 9px;
+  border-radius: 10px;
+  background: #ffffff26;
+  font-size: 11px;
+}
+.header-tools {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+header .header-tools button {
+  width: auto;
+  height: 30px;
+  min-width: 30px;
+  padding: 0 11px;
+  border: 1px solid #ffffff59;
+  border-radius: 15px;
+  background: #ffffff1f;
+  color: #fff;
+  font-size: 12px;
+  white-space: nowrap;
+}
+header .header-tools button:hover:not(:disabled) {
+  background: #ffffff40;
+}
+header .header-tools button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+header #fullscreen {
+  font-size: 16px;
+  padding: 0 8px;
+}
+header #menu {
+  display: none;
+}
+
+/* A cena ocupa o espaço entre a barra azul e o rodapé. */
+#viewport {
+  top: var(--bar-h);
+  bottom: var(--foot-h);
+}
+#loading {
+  top: 40%;
+}
+
+/* ---------- Menu lateral escuro ---------- */
+#resources {
+  top: calc(var(--bar-h) + 16px);
+  left: 18px;
+  width: 238px;
+  gap: 9px;
+  z-index: 6;
+}
+.menu-row {
+  display: flex;
+  gap: 8px;
+}
+.menu-row .menu-btn {
+  flex: 1;
+}
+#resources .menu-btn,
+#resources .menu-square {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 0 12px;
+  white-space: nowrap;
+  border: 0;
+  border-radius: 9px;
+  background: #2b2b2bf2;
+  color: #fff;
+  font-size: 14.5px;
+  text-align: left;
+  box-shadow: 0 2px 6px #0000004d;
+  transition: background 0.15s;
+}
+#resources .menu-square {
+  flex: 0 0 42px;
+  justify-content: center;
+  padding: 0;
+}
+#resources .menu-btn:hover,
+#resources .menu-square:hover {
+  background: #3d3d3d;
+}
+#resources .menu-btn.active,
+#resources .menu-square[aria-pressed='true'] {
+  background: var(--cyan);
+}
+#resources .menu-btn.active:hover {
+  background: var(--cyan-2);
+}
+.ico {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---------- Aba de objetivo (à direita) ---------- */
+.procedure {
+  top: calc(var(--bar-h) + 16px);
+  right: 0;
+  width: 330px;
+  padding: 0;
+  background: #f1f1f1;
+  color: var(--ink);
+  border: 0;
+  border-radius: 14px 0 0 14px;
+  box-shadow: 0 3px 10px #0000003d;
+  z-index: 6;
+  overflow: hidden;
+}
+.obj-head {
+  display: flex;
+  align-items: stretch;
+}
+.obj-chevron {
+  flex: 0 0 34px;
+  border: 0;
+  background: var(--dark);
+  color: #fff;
+  font-size: 22px;
+  line-height: 1;
+  transition: transform 0.15s;
+}
+.procedure:not(.folded) .obj-chevron {
+  transform: none;
+}
+.procedure.folded .obj-chevron {
+  transform: scaleX(-1);
+}
+.procedure h1 {
+  margin: 0;
+  padding: 11px 14px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+}
+.obj-body {
+  padding: 2px 16px 14px 48px;
+}
+.procedure.folded .obj-body {
+  display: none;
+}
+.substep {
+  margin: 0 0 8px !important;
+  padding: 6px 10px;
+  border-left: 3px solid var(--cyan);
+  background: #e0f1f5;
+  font-size: 13px !important;
+  font-weight: 600;
+  line-height: 1.35 !important;
+  color: #0f4a59 !important;
+}
+.procedure p {
+  color: #3a3a3a;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.obj-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.obj-actions button {
+  border: 0;
+  border-radius: 8px;
+  padding: 7px 14px;
+  background: var(--dark);
+  color: #fff;
+  font-size: 13px;
+}
+.obj-actions button[aria-pressed='true'] {
+  background: var(--cyan);
+}
+.progress {
+  height: 6px;
+  margin-top: 14px;
+  border-radius: 3px;
+  background: #cfcfcf;
+  overflow: hidden;
+}
+.progress span {
+  background: var(--cyan);
+}
+#progressLabel {
+  display: block;
+  margin-top: 5px;
+  color: #555;
+  font-size: 12px;
+}
+
+/* ---------- Câmera, bandeja e comandos ---------- */
+.camera {
+  background: #2b2b2bf2;
+  border: 0;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px #0000004d;
+}
+.camera button {
+  border-right-color: #ffffff22;
+}
+.camera button:hover {
+  background: var(--cyan-2);
+}
+#tray {
+  bottom: var(--foot-h);
+  width: min(660px, calc(100% - 28px));
+  background: #2b2b2bf5;
+  border: 3px solid var(--cyan);
+  border-bottom: 0;
+  border-radius: 18px 18px 0 0;
+  box-shadow: 0 -2px 12px #0000004d;
+}
+.tray-head {
+  border-bottom: 0;
+  padding: 9px 14px 6px;
+}
+.tray-head b {
+  font-size: 13px;
+  letter-spacing: 1.5px;
+  color: #fff;
+}
+.tray-head button {
+  background: #3d3d3d;
+  border: 0;
+  border-radius: 8px;
+  color: #fff;
+  padding: 6px 11px;
+  font-size: 13px;
+}
+.tray-head button.selected {
+  background: var(--cyan);
+}
+.item {
+  background: #ececec;
+  border: 2px solid var(--cyan);
+  border-radius: 10px;
+  color: #262626;
+  padding: 5px 4px;
+}
+.item .item-icon {
+  color: #1d6c80;
+}
+.item small {
+  color: #555;
+}
+.item.selected {
+  border: 3px solid var(--ok);
+  background: #fff;
+  padding: 4px 3px;
+}
+.hand {
+  color: #d8d8d8;
+}
+.hand button {
+  color: #fff;
+}
+.commands {
+  bottom: calc(var(--foot-h) + 12px);
+  right: 12px;
+  background: #2b2b2bf5;
+  border: 3px solid var(--cyan);
+  border-radius: 14px;
+  color: #fff;
+}
+.commands button {
+  border-radius: 8px;
+}
+
+/* ---------- Painel de referência ---------- */
+#reference {
+  top: calc(var(--bar-h) + 8px);
+  bottom: calc(var(--foot-h) + 8px);
+  background: #e9e9e9;
+  color: var(--ink);
+  border: 3px solid var(--cyan);
+  border-radius: 14px 0 0 14px;
+}
+.syllabus {
+  list-style: none;
+  padding: 0;
+  margin: 14px 0;
+}
+.syllabus li {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fff;
+  border-left: 4px solid #c3c3c3;
+}
+.syllabus li.current {
+  border-left-color: var(--cyan);
+}
+.syllabus li.done {
+  border-left-color: var(--ok);
+}
+.syllabus li b,
+.syllabus li span {
+  display: block;
+}
+.syllabus li span {
+  margin-top: 4px;
+  font-size: 13px;
+  color: #555;
+}
+.syl-link a {
+  color: var(--cyan-2);
+}
+
+/* ---------- Rodapé ---------- */
+footer {
+  height: var(--foot-h);
+  background: var(--dark);
+  color: #ddd;
+  gap: 18px;
+  padding: 0 14px;
+  font-size: 13px;
+  z-index: 7;
+}
+#status {
+  text-align: center;
+  color: #fff;
+}
+#saveState {
+  color: #aaa;
+}
+#fps {
+  min-width: 62px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#undo {
+  border: 0;
+  border-radius: 6px;
+  background: var(--cyan);
+  color: #fff;
+  padding: 3px 10px;
+}
+
+/* ---------- Aviso (toast) ---------- */
+#toast {
+  position: absolute;
+  z-index: 40;
+  top: calc(var(--bar-h) + 14px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(560px, calc(100% - 32px));
+  padding: 11px 18px;
+  border-radius: 10px;
+  background: #2b2b2bf5;
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.4;
+  border-left: 6px solid #f59e0b;
+  box-shadow: 0 4px 14px #0006;
+  pointer-events: none;
+}
+#toast[data-kind='info'] {
+  border-left-color: var(--cyan);
+}
+
+/* ---------- Modais ---------- */
+.modal-backdrop {
+  position: absolute;
+  inset: var(--bar-h) 0 var(--foot-h);
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0000003d;
+  padding: 12px;
+}
+.modal-card {
+  position: relative;
+  width: min(760px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 26px 30px 22px;
+  border: 3px solid var(--cyan);
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 10px 34px #0007;
+}
+.modal-card h2 {
+  margin: 0 0 4px;
+  font-size: 27px;
+  font-weight: 700;
+}
+.modal-card h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+.modal-card p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.modal-x,
+.round {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--dark);
+  color: #fff;
+  font-size: 16px;
+  line-height: 1;
+}
+.modal-x {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  font-size: 22px;
+}
+.round:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.tut-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 26px;
+  align-items: center;
+  min-height: 190px;
+  padding-right: 30px;
+}
+.tut-art {
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  background: #d3dce6;
+}
+.tut-nav {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+.tut-dots {
+  margin-right: auto;
+  display: flex;
+  gap: 6px;
+}
+.tut-dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #b5b5b5;
+}
+.tut-dots i.on {
+  background: var(--cyan);
+}
+.modal-card.completion {
+  width: min(480px, 100%);
+  text-align: left;
+}
+.done-check {
+  width: 110px;
+  height: 110px;
+  margin: 14px auto;
+  border-radius: 50%;
+  background: var(--ok);
+  display: grid;
+  place-items: center;
+}
+.done-check svg {
+  width: 62px;
+  height: 62px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.done-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 16px 0 10px;
+}
+.done-stats div {
+  padding: 8px 6px;
+  border-radius: 8px;
+  background: #fff;
+  text-align: center;
+}
+.done-stats dt {
+  font-size: 11px;
+  color: #666;
+}
+.done-stats dd {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+.done-note {
+  font-size: 14px !important;
+  color: #444;
+}
+.done-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+.pill {
+  border: 0;
+  border-radius: 9px;
+  padding: 10px 22px;
+  background: var(--dark);
+  color: #fff;
+  font-size: 15px;
+}
+.pill.ghost {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--dark);
+}
+
+/* ---------- Telas pequenas ---------- */
+@media (max-width: 900px), (max-height: 600px) {
+  :root {
+    --bar-h: 42px;
+  }
+  header {
+    padding: 0 10px;
+    gap: 8px;
+  }
+  header #menu {
+    display: block;
+    width: 32px;
+    height: 32px;
+    border: 0;
+    background: #ffffff26;
+    border-radius: 8px;
+    color: #fff;
+    font-size: 18px;
+  }
+  .brand-sep,
+  .brand-sub,
+  .lab-title {
+    display: none;
+  }
+  .brand-name {
+    font-size: 15px;
+  }
+  header .header-tools button {
+    height: 28px;
+    padding: 0 8px;
+    font-size: 11px;
+  }
+  #resources {
+    display: none;
+    top: calc(var(--bar-h) + 8px);
+    left: 8px;
+    width: 220px;
+    padding: 0;
+    background: none;
+  }
+  .menu-open #resources {
+    display: flex;
+  }
+  .procedure {
+    top: calc(var(--bar-h) + 8px);
+    left: auto;
+    right: 0;
+    width: min(330px, calc(100% - 20px));
+    padding: 0;
+    max-height: calc(100% - var(--bar-h) - 200px);
+    overflow: auto;
+  }
+  .procedure p {
+    max-height: none;
+  }
+  .procedure h1 {
+    font-size: 13px;
+    padding: 9px 10px;
+  }
+  .obj-body {
+    padding: 2px 12px 12px;
+  }
+  .tut-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding-right: 0;
+  }
+  .tut-media {
+    display: none;
+  }
+  .modal-card {
+    padding: 20px 18px 16px;
+  }
+  .modal-card h2 {
+    font-size: 22px;
+    padding-right: 36px;
+  }
+  .done-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

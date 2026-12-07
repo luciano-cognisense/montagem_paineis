@@ -1,131 +1,1660 @@
-import {CableTrace} from './cable-trace.js';
+import { CableTrace } from './cable-trace.js';
 import * as T from 'three';
-import {SVGRenderer,SVGObject} from './vendor/SVGRenderer.js';
-import {OrbitControls} from './vendor/OrbitControls.js';
-let fallbackMode=false;
-const matCache=new Map(),texCache=new Map();
-function mat(color,metalness=0,roughness=.58){const key=[color,metalness,roughness].join();if(!matCache.has(key))matCache.set(key,(fallbackMode?new T.MeshBasicMaterial({color}):new T.MeshStandardMaterial({color,metalness,roughness})));return matCache.get(key);}
-function box(parent,x,y,z,w,h,d,color,metal=0){const m=new T.Mesh(new T.BoxGeometry(w,h,d,...(fallbackMode&&Math.max(w,h,d)>1?[Math.min(12,Math.max(1,Math.ceil(w/.15))),Math.min(12,Math.max(1,Math.ceil(h/.15))),Math.min(4,Math.max(1,Math.ceil(d/.15)))]:[1,1,1])),mat(color,metal));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
-function cyl(parent,x,y,z,r,h,color,axis='z',metal=.3){const m=new T.Mesh(new T.CylinderGeometry(r,r,h,fallbackMode?10:24),mat(color,metal));if(axis==='z')m.rotation.x=Math.PI/2;if(axis==='x')m.rotation.z=Math.PI/2;m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
-function label(parent,text,x,y,z,w=.15,h=.045,color='#243f51',bg='#e4ebee',rotation=0){const key=[text,color,bg].join('|');if(!texCache.has(key)){const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');ctx.fillStyle=bg;ctx.fillRect(0,0,512,128);ctx.fillStyle=color;ctx.font='bold 52px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,256,68,490);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;texCache.set(key,t);}const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:texCache.get(key),side:T.DoubleSide}));m.userData.labelMaterial=true;m.position.set(x,y,z);m.rotation.x=rotation;parent.add(m);if(fallbackMode){m.material=new T.MeshBasicMaterial({transparent:true,opacity:0,side:T.DoubleSide});const ns='http://www.w3.org/2000/svg',node=document.createElementNS(ns,'g'),inner=document.createElementNS(ns,'g'),rect=document.createElementNS(ns,'rect'),t=document.createElementNS(ns,'text');rect.setAttribute('fill',bg);rect.setAttribute('x','-50');rect.setAttribute('y','-13');rect.setAttribute('width','100');rect.setAttribute('height','26');t.setAttribute('fill',color);t.setAttribute('text-anchor','middle');t.setAttribute('dominant-baseline','central');t.setAttribute('font-family','Arial,sans-serif');t.setAttribute('font-size','17');t.textContent=text;inner.append(rect,t);node.append(inner);const obj=new SVGObject(node);obj.userData.svgLabel={mesh:m,width:w,inner};m.add(obj);}return m;}
-function screw(parent,x,y,z,action,fixed=false,r=.016){const base=cyl(parent,x,y,z,r,.012,fixed?'#69a699':'#afbcc4','z',.85);const a=box(parent,x,y,z+.008,r*1.45,.003,.003,'#3c5361',.6),b=box(parent,x,y,z+.009,.003,r*1.45,.003,'#3c5361',.6);if(action){base.userData.driverSeat=true;base.userData.fixed=fixed;base.userData.action=action;a.userData.action=action;b.userData.action=action;}return base;}
-function line(parent,points,color,r=.006){const pts=points.map(p=>p.isVector3?p.clone():new T.Vector3(...p)).filter((p,i,all)=>!i||p.distanceTo(all[i-1])>.0001);const curve=new T.CurvePath();let cursor=pts[0];for(let i=1;i<pts.length-1;i++){const before=pts[i-1],corner=pts[i],after=pts[i+1],radius=Math.min(.035,corner.distanceTo(before)*.30,corner.distanceTo(after)*.30);const enter=corner.clone().addScaledVector(before.clone().sub(corner).normalize(),radius),leave=corner.clone().addScaledVector(after.clone().sub(corner).normalize(),radius);curve.add(new T.LineCurve3(cursor,enter));curve.add(new T.QuadraticBezierCurve3(enter,corner,leave));cursor=leave;}curve.add(new T.LineCurve3(cursor,pts.at(-1)));const m=new T.Mesh(new T.TubeGeometry(curve,Math.max(40,pts.length*10),r,6,false),mat(color,.04,.56));parent.add(m);m.castShadow=true;return m;}
+import { SVGRenderer, SVGObject } from './vendor/SVGRenderer.js';
+import { OrbitControls } from './vendor/OrbitControls.js';
+import { buildWorkshop } from './environment.js';
+let fallbackMode = false;
+const matCache = new Map(),
+  texCache = new Map();
+function mat(color, metalness = 0, roughness = 0.58) {
+  const key = [color, metalness, roughness].join();
+  if (!matCache.has(key))
+    matCache.set(
+      key,
+      fallbackMode
+        ? new T.MeshBasicMaterial({ color })
+        : new T.MeshStandardMaterial({ color, metalness, roughness }),
+    );
+  return matCache.get(key);
+}
+function box(parent, x, y, z, w, h, d, color, metal = 0) {
+  const m = new T.Mesh(
+    new T.BoxGeometry(
+      w,
+      h,
+      d,
+      ...(fallbackMode && Math.max(w, h, d) > 1
+        ? [
+            Math.min(12, Math.max(1, Math.ceil(w / 0.15))),
+            Math.min(12, Math.max(1, Math.ceil(h / 0.15))),
+            Math.min(4, Math.max(1, Math.ceil(d / 0.15))),
+          ]
+        : [1, 1, 1]),
+    ),
+    mat(color, metal),
+  );
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+function cyl(parent, x, y, z, r, h, color, axis = 'z', metal = 0.3) {
+  const m = new T.Mesh(new T.CylinderGeometry(r, r, h, fallbackMode ? 10 : 24), mat(color, metal));
+  if (axis === 'z') m.rotation.x = Math.PI / 2;
+  if (axis === 'x') m.rotation.z = Math.PI / 2;
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+function label(parent, text, x, y, z, w = 0.15, h = 0.045, color = '#243f51', bg = '#e4ebee', rotation = 0) {
+  const key = [text, color, bg].join('|');
+  if (!texCache.has(key)) {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 512, 128);
+    ctx.fillStyle = color;
+    ctx.font = 'bold 52px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 256, 68, 490);
+    const t = new T.CanvasTexture(c);
+    t.colorSpace = T.SRGBColorSpace;
+    texCache.set(key, t);
+  }
+  const m = new T.Mesh(
+    new T.PlaneGeometry(w, h),
+    new T.MeshBasicMaterial({ map: texCache.get(key), side: T.DoubleSide }),
+  );
+  m.userData.labelMaterial = true;
+  m.position.set(x, y, z);
+  m.rotation.x = rotation;
+  parent.add(m);
+  if (fallbackMode) {
+    m.material = new T.MeshBasicMaterial({ transparent: true, opacity: 0, side: T.DoubleSide });
+    const ns = 'http://www.w3.org/2000/svg',
+      node = document.createElementNS(ns, 'g'),
+      inner = document.createElementNS(ns, 'g'),
+      rect = document.createElementNS(ns, 'rect'),
+      t = document.createElementNS(ns, 'text');
+    rect.setAttribute('fill', bg);
+    rect.setAttribute('x', '-50');
+    rect.setAttribute('y', '-13');
+    rect.setAttribute('width', '100');
+    rect.setAttribute('height', '26');
+    t.setAttribute('fill', color);
+    t.setAttribute('text-anchor', 'middle');
+    t.setAttribute('dominant-baseline', 'central');
+    t.setAttribute('font-family', 'Arial,sans-serif');
+    t.setAttribute('font-size', '17');
+    t.textContent = text;
+    inner.append(rect, t);
+    node.append(inner);
+    const obj = new SVGObject(node);
+    obj.userData.svgLabel = { mesh: m, width: w, inner };
+    m.add(obj);
+  }
+  return m;
+}
+function screw(parent, x, y, z, action, fixed = false, r = 0.016) {
+  const base = cyl(parent, x, y, z, r, 0.012, fixed ? '#69a699' : '#afbcc4', 'z', 0.85);
+  const a = box(parent, x, y, z + 0.008, r * 1.45, 0.003, 0.003, '#3c5361', 0.6),
+    b = box(parent, x, y, z + 0.009, 0.003, r * 1.45, 0.003, '#3c5361', 0.6);
+  if (action) {
+    base.userData.driverSeat = true;
+    base.userData.fixed = fixed;
+    base.userData.action = action;
+    a.userData.action = action;
+    b.userData.action = action;
+  }
+  return base;
+}
+function line(parent, points, color, r = 0.006) {
+  const pts = points
+    .map(p => (p.isVector3 ? p.clone() : new T.Vector3(...p)))
+    .filter((p, i, all) => !i || p.distanceTo(all[i - 1]) > 0.0001);
+  const curve = new T.CurvePath();
+  let cursor = pts[0];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const before = pts[i - 1],
+      corner = pts[i],
+      after = pts[i + 1],
+      radius = Math.min(0.035, corner.distanceTo(before) * 0.3, corner.distanceTo(after) * 0.3);
+    const enter = corner.clone().addScaledVector(before.clone().sub(corner).normalize(), radius),
+      leave = corner.clone().addScaledVector(after.clone().sub(corner).normalize(), radius);
+    curve.add(new T.LineCurve3(cursor, enter));
+    curve.add(new T.QuadraticBezierCurve3(enter, corner, leave));
+    cursor = leave;
+  }
+  curve.add(new T.LineCurve3(cursor, pts.at(-1)));
+  const m = new T.Mesh(
+    new T.TubeGeometry(curve, Math.max(40, pts.length * 10), r, 6, false),
+    mat(color, 0.04, 0.56),
+  );
+  parent.add(m);
+  m.castShadow = true;
+  return m;
+}
 
-function disposeGroup(g){for(const c of [...g.children]){g.remove(c);c.traverse(m=>{m.geometry?.dispose();if(m.userData.labelMaterial||m.userData.affordance)m.material.dispose();});}}
+function disposeGroup(g) {
+  for (const c of [...g.children]) {
+    g.remove(c);
+    c.traverse(m => {
+      m.geometry?.dispose();
+      if (m.userData.labelMaterial || m.userData.affordance) m.material.dispose();
+    });
+  }
+}
 // Batch static duct teeth by material: preserve the duct hit target and separate cover.
-function batchDuct(group,cover){if(fallbackMode)return;const batches=new Map();for(const child of group.children){if(!child.isMesh||child===cover||child.userData.action)continue;const list=batches.get(child.material)||[];list.push(child);batches.set(child.material,list);}for(const [material,meshes]of batches){if(meshes.length<2)continue;const attributes={position:[],normal:[],uv:[]},indices=[];let offset=0;for(const mesh of meshes){mesh.updateMatrix();const geometry=mesh.geometry.clone().applyMatrix4(mesh.matrix);for(const key of Object.keys(attributes))attributes[key].push(...geometry.attributes[key].array);const index=geometry.index?.array||Array.from({length:geometry.attributes.position.count},(_,i)=>i);for(const n of index)indices.push(n+offset);offset+=geometry.attributes.position.count;geometry.dispose();group.remove(mesh);mesh.geometry.dispose();}const geometry=new T.BufferGeometry();for(const [key,values]of Object.entries(attributes))geometry.setAttribute(key,new T.Float32BufferAttribute(values,key==='uv'?2:3));geometry.setIndex(indices);geometry.computeBoundingSphere();const mesh=new T.Mesh(geometry,material);mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);}}
-export class LabScene{
- constructor(container,onAction,onHold,onStatus){this.el=container;this.onAction=onAction;this.onHold=onHold;this.onStatus=onStatus;this.scene=new T.Scene();this.scene.background=new T.Color('#c2cdd2');this.scene.fog=new T.Fog('#c2cdd2',9,19);this.camera=new T.PerspectiveCamera(42,1,.03,40);this.camera.position.set(3.1,2.6,4.8);try{this.renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});}catch{fallbackMode=true;this.renderer=new SVGRenderer();this.renderer.setQuality('low');this.renderer.setPrecision(2);this.renderer.sortObjects=true;this.renderer.sortElements=true;}this.fallback=fallbackMode;this.dirty=true;this.renderer.setPixelRatio?.(Math.min(devicePixelRatio,1.6));if(this.renderer.shadowMap){this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=T.PCFSoftShadowMap;}this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.25;this.renderer.domElement.dataset.renderer=fallbackMode?'compatibility':'webgl';container.append(this.renderer.domElement);this.renderer.domElement.setAttribute('aria-label','Painel elétrico 3D: arraste para girar, use dois dedos para mover e ampliar.');this.renderer.domElement.tabIndex=0;this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.target.set(0,1.48,.25);this.controls.addEventListener('change',()=>this.dirty=true);this.controls.enableDamping=true;this.controls.dampingFactor=.08;this.controls.minDistance=.6;this.controls.maxDistance=8;this.controls.maxPolarAngle=Math.PI*.51;this.controls.minPolarAngle=.12;this.controls.enablePan=true;this.controls.listenToKeyEvents(window);this.ray=new T.Raycaster();this.pointer=new T.Vector2();this.doorAngle=2.48;this.doorTarget=2.48;this.terminals={};this.hosts={};this.lights=[];this.animatingTool=null;
- this.scene.add(new T.HemisphereLight('#e8f4ff','#899ba3',2.25));if(fallbackMode)this.scene.add(new T.AmbientLight('#ffffff',.5));const sun=new T.DirectionalLight('#fff4e3',fallbackMode?.7:3.1);sun.position.set(-3,6,4);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);sun.shadow.camera.left=-4;sun.shadow.camera.right=4;sun.shadow.camera.top=4;sun.shadow.camera.bottom=-3;sun.shadow.normalBias=.025;this.scene.add(sun);const fill=new T.DirectionalLight('#bedff4',fallbackMode?.25:1.2);fill.position.set(4,3,1);this.scene.add(fill);
- this.hintMarker=document.createElement('div');this.hintMarker.className='scene-hint';this.hintMarker.hidden=true;this.hintMarker.innerHTML='<span></span><b>Toque aqui</b>';container.append(this.hintMarker);this.ductCovers=[];this.staticScene();this.main=new T.Group();this.scene.add(this.main);this.doorParts=new T.Group();this.door.add(this.doorParts);this.wireRoot=new T.Group();this.scene.add(this.wireRoot);this.dragRoot=new T.Group();this.scene.add(this.dragRoot);this.ghost=new T.Group();this.scene.add(this.ghost);this.tightenMarker=document.createElement('div');this.tightenMarker.className='tighten-marker';this.tightenMarker.hidden=true;this.tightenMarker.innerHTML='<span></span><b></b>';container.append(this.tightenMarker);this.traceRoot=new T.Group();this.scene.add(this.traceRoot);this.traceBadge=document.createElement('div');this.traceBadge.className='cable-head';this.traceBadge.hidden=true;this.traceBadge.textContent='Pegue a ponta';container.append(this.traceBadge);this.bindTrace();this.bind();new ResizeObserver(()=>this.resize()).observe(container);this.resize();if(this.fallback)this.animate();else this.renderer.setAnimationLoop(time=>this.animate(time)); }
- staticScene(){const s=this.scene;if(!fallbackMode){box(s,0,1.8,-.38,12,6,.15,'#b7c2c7');box(s,0,-.07,2,12,.12,9,'#89999e',.03);}for(let y=0;y<4&&!fallbackMode;y+=.6)box(s,0,y,-.298,10,.003,.002,'#a7b4bb');for(let x=-4;x<5&&!fallbackMode;x+=1.2)box(s,x,2,-.297,.003,4,.002,'#aebac0');
- for(const x of [-1.46,1.85]){cyl(s,x,2.8,-.20,.027,3.4,'#899da8','y',.7);for(const y of [.95,2.3,3.5]){box(s,x,y,-.18,.12,.035,.06,'#9caeb9',.7);screw(s,x,y,-.14,null,false,.013);}}
- const cx=-.49,cy=1.73;box(s,cx,cy,-.14,1.53,2.04,.08,'#d0d9df',.55);box(s,cx-.745,cy,.015,.055,2.04,.35,'#b3c1cc',.6);box(s,cx+.745,cy,.015,.055,2.04,.35,'#a4b6c2',.6);box(s,cx,cy+1.0,.015,1.5,.055,.35,'#ced8df',.6);box(s,cx,cy-1.0,.015,1.5,.055,.35,'#aabcc8',.6);box(s,cx,cy,-.075,1.36,1.87,.025,'#b8c6ce',.65);
- for(const x of [-1.08,.10])for(const y of [.88,2.56])screw(s,x,y,-.045,null,false,.022);
- for(const y of [2.08,.91])this.rail(s,-.5,y,1.24);
- for(const x of [-1.16,.15])this.duct(s,x,1.73,.075,1.72);for(const y of [2.39,1.12,.83])this.duct(s,-.505,y,1.235,.075);
- this.door=new T.Group();this.door.position.set(.29,1.73,.19);this.door.rotation.y=this.doorAngle;s.add(this.door);box(this.door,-.75,0,0,1.48,2.0,.045,'#c3d0da',.65);for(const x of [-1.46,-.04])box(this.door,x,0,-.03,.025,1.94,.04,'#81959f');for(const y of [-.96,.96])box(this.door,-.75,y,-.03,1.42,.025,.04,'#81959f');for(const y of [-.65,.65])cyl(s,.29,1.73+y,.19,.035,.15,'#849eae','y',.8);for(const z of [.06,-.06]){const handle=box(this.door,-1.32,-.10,z,.065,.24,.06,'#2c414e',.3);handle.userData.action={kind:'door'};}const handleHit=box(this.door,-1.32,-.10,0,.12,.30,.20,'#2c414e');handleHit.material=new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false});handleHit.userData.action={kind:'door'};label(this.door,'PORTA',-1.32,-.30,.027,.16,.04);const rearLabel=label(this.door,'PORTA',-1.32,-.30,-.027,.16,.04);rearLabel.rotation.y=Math.PI;
- box(s,0,.62,.72,3.6,.10,1.12,'#a6b9c4',.45);for(const x of [-1.55,1.55]){box(s,x,.29,.33,.06,.6,.06,'#526d7c',.6);box(s,x,.29,1.1,.06,.6,.06,'#526d7c',.6);}box(s,0,.41,1.13,3.14,.06,.05,'#607c8c',.6);label(s,'BANCADA DE MONTAGEM',0,.675,1.16,.65,.055,'#365769','#a6b9c4',-Math.PI/2);
- label(s,'PAINÉIS ELÉTRICOS',1.85,1.15,-.282,.42,.14,'#385263','#d8e1de');label(s,'COMANDO 24 Vcc',-.5,2.65,.065,.35,.055);label(this.door,'PARADA',-1.02,-.72,.027,.22,.045);label(this.door,'PARTIDA',-.49,-.72,.027,.22,.045);
- const rearRoute=new T.Group();rearRoute.position.z=-.115;this.door.add(rearRoute);this.duct(rearRoute,-.12,0,.06,1.70);this.duct(rearRoute,-.68,-.68,1.06,.06);this.makeSupply();this.makeLamps();
- }
- rail(p,x,y,w){box(p,x,y,-.025,w,.055,.04,'#a8bcc9',.85);box(p,x,y+.025,0,w,.008,.015,'#e3eaf0',.8);box(p,x,y-.025,0,w,.008,.015,'#8399a9',.8);for(let xx=x-w/2+.04;xx<x+w/2;xx+=.085)box(p,xx,y,.001,.04,.012,.004,'#526b78',.4);}
- duct(p,x,y,w,h){
- // Canaleta aberta: base contínua e dentes nas duas laterais, sem traços sobrepostos.
- const g=new T.Group();g.userData.action={kind:'route'};g.position.set(x,y,0);p.add(g);const vertical=h>w,length=vertical?h:w,width=vertical?w:h;
- const part=(u,v,z,a,b,d,color)=>vertical?box(g,u,v,z,a,b,d,color):box(g,v,u,z,b,a,d,color);
- part(0,0,-.026,width,length,.012,'#c3c5bf');const cover=vertical?box(g,0,0,.073,width,length,.014,'#c8cac4'):box(g,0,0,.073,length,width,.014,'#c8cac4');cover.visible=false;this.ductCovers.push(cover);
- for(const side of [-1,1]){part(side*(width/2-.004),0,-.009,.008,length,.026,'#b6b9b3');
- for(let k=-length/2+.012;k<length/2-.009;k+=.030){part(side*(width/2-.004),k,.029,.008,.018,.058,'#c8cac4');part(side*(width/2-.009),k,.059,.016,.018,.005,'#d5d6cf');}}
- for(let k=-length/2+.12;k<length/2;k+=.34){const x=vertical?0:k,y=vertical?k:0;screw(g,x,y,-.015,null,true,.010);}
- batchDuct(g,cover);
- }
+function batchDuct(group, cover) {
+  if (fallbackMode) return;
+  const batches = new Map();
+  for (const child of group.children) {
+    if (!child.isMesh || child === cover || child.userData.action) continue;
+    const list = batches.get(child.material) || [];
+    list.push(child);
+    batches.set(child.material, list);
+  }
+  for (const [material, meshes] of batches) {
+    if (meshes.length < 2) continue;
+    const attributes = { position: [], normal: [], uv: [] },
+      indices = [];
+    let offset = 0;
+    for (const mesh of meshes) {
+      mesh.updateMatrix();
+      const geometry = mesh.geometry.clone().applyMatrix4(mesh.matrix);
+      for (const key of Object.keys(attributes)) attributes[key].push(...geometry.attributes[key].array);
+      const index =
+        geometry.index?.array || Array.from({ length: geometry.attributes.position.count }, (_, i) => i);
+      for (const n of index) indices.push(n + offset);
+      offset += geometry.attributes.position.count;
+      geometry.dispose();
+      group.remove(mesh);
+      mesh.geometry.dispose();
+    }
+    const geometry = new T.BufferGeometry();
+    for (const [key, values] of Object.entries(attributes))
+      geometry.setAttribute(key, new T.Float32BufferAttribute(values, key === 'uv' ? 2 : 3));
+    geometry.setIndex(indices);
+    geometry.computeBoundingSphere();
+    const mesh = new T.Mesh(geometry, material);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+}
+export class LabScene {
+  constructor(container, onAction, onHold, onStatus) {
+    this.el = container;
+    this.onAction = onAction;
+    this.onHold = onHold;
+    this.onStatus = onStatus;
+    this.scene = new T.Scene();
+    this.scene.background = new T.Color('#c2cdd2');
+    this.scene.fog = new T.Fog('#c2cdd2', 9, 19);
+    this.camera = new T.PerspectiveCamera(42, 1, 0.03, 40);
+    this.camera.position.set(2.5, 2.4, 4.4);
+    try {
+      this.renderer = new T.WebGLRenderer({
+        antialias: true,
+        alpha: false,
+        powerPreference: 'high-performance',
+      });
+    } catch {
+      fallbackMode = true;
+      this.renderer = new SVGRenderer();
+      this.renderer.setQuality('low');
+      this.renderer.setPrecision(2);
+      this.renderer.sortObjects = true;
+      this.renderer.sortElements = true;
+    }
+    this.fallback = fallbackMode;
+    this.dirty = true;
+    this.renderer.setPixelRatio?.(Math.min(devicePixelRatio, 1.6));
+    if (this.renderer.shadowMap) {
+      this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.type = T.PCFSoftShadowMap;
+    }
+    this.renderer.outputColorSpace = T.SRGBColorSpace;
+    this.renderer.toneMapping = T.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.1;
+    this.renderer.domElement.dataset.renderer = fallbackMode ? 'compatibility' : 'webgl';
+    container.append(this.renderer.domElement);
+    this.renderer.domElement.setAttribute(
+      'aria-label',
+      'Painel elétrico 3D: arraste para girar, use dois dedos para mover e ampliar.',
+    );
+    this.renderer.domElement.tabIndex = 0;
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.target.set(-0.2, 1.36, 0.2);
+    this.controls.addEventListener('change', () => (this.dirty = true));
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.08;
+    this.controls.minDistance = 0.6;
+    this.controls.maxDistance = 8;
+    this.controls.maxPolarAngle = Math.PI * 0.51;
+    this.controls.minPolarAngle = 0.12;
+    this.controls.enablePan = true;
+    this.controls.listenToKeyEvents(window);
+    this.ray = new T.Raycaster();
+    this.pointer = new T.Vector2();
+    this.doorAngle = 2.48;
+    this.doorTarget = 2.48;
+    this.terminals = {};
+    this.hosts = {};
+    this.lights = [];
+    this.animatingTool = null;
+    this.scene.add(new T.HemisphereLight('#eef5fb', '#7d8a90', 1.45));
+    if (fallbackMode) this.scene.add(new T.AmbientLight('#ffffff', 0.5));
+    const sun = new T.DirectionalLight('#fff4e3', fallbackMode ? 0.7 : 3.1);
+    sun.position.set(-3, 6, 4);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1536, 1536);
+    sun.shadow.camera.left = -4;
+    sun.shadow.camera.right = 4;
+    sun.shadow.camera.top = 4;
+    sun.shadow.camera.bottom = -3;
+    sun.shadow.normalBias = 0.025;
+    this.scene.add(sun);
+    const fill = new T.DirectionalLight('#bedff4', fallbackMode ? 0.25 : 1.2);
+    fill.position.set(4, 3, 1);
+    this.scene.add(fill);
+    this.hintMarker = document.createElement('div');
+    this.hintMarker.className = 'scene-hint';
+    this.hintMarker.hidden = true;
+    this.hintMarker.innerHTML = '<span></span><b>Toque aqui</b>';
+    container.append(this.hintMarker);
+    this.ductCovers = [];
+    this.staticScene();
+    this.main = new T.Group();
+    this.scene.add(this.main);
+    this.doorParts = new T.Group();
+    this.door.add(this.doorParts);
+    this.wireRoot = new T.Group();
+    this.scene.add(this.wireRoot);
+    this.dragRoot = new T.Group();
+    this.scene.add(this.dragRoot);
+    this.ghost = new T.Group();
+    this.scene.add(this.ghost);
+    this.tightenMarker = document.createElement('div');
+    this.tightenMarker.className = 'tighten-marker';
+    this.tightenMarker.hidden = true;
+    this.tightenMarker.innerHTML = '<span></span><b></b>';
+    container.append(this.tightenMarker);
+    this.traceRoot = new T.Group();
+    this.scene.add(this.traceRoot);
+    this.traceBadge = document.createElement('div');
+    this.traceBadge.className = 'cable-head';
+    this.traceBadge.hidden = true;
+    this.traceBadge.textContent = 'Pegue a ponta';
+    container.append(this.traceBadge);
+    this.bindTrace();
+    this.bind();
+    new ResizeObserver(() => this.resize()).observe(container);
+    this.resize();
+    if (this.fallback) this.animate();
+    else this.renderer.setAnimationLoop(time => this.animate(time));
+  }
+  staticScene() {
+    const s = this.scene;
+    if (!fallbackMode) {
+      /* Oficina completa: sala, piso, parede, bancadas e luminárias (environment.js). */
+      this.workshop = buildWorkshop({ scene: s, box, cyl, mat });
+      this.controls.minAzimuthAngle = -Math.PI * 0.46;
+      this.controls.maxAzimuthAngle = Math.PI * 0.46;
+      this.scene.background = new T.Color('#dfe5e8');
+      this.scene.fog = new T.Fog('#dfe5e8', 14, 30);
+    }
+    for (const x of [-1.46, 1.85]) {
+      cyl(s, x, 2.8, -0.2, 0.027, 3.4, '#899da8', 'y', 0.7);
+      for (const y of [0.95, 2.3, 3.5]) {
+        box(s, x, y, -0.18, 0.12, 0.035, 0.06, '#9caeb9', 0.7);
+        screw(s, x, y, -0.14, null, false, 0.013);
+      }
+    }
+    const cx = -0.49,
+      cy = 1.73;
+    box(s, cx, cy, -0.14, 1.53, 2.04, 0.08, '#d0d9df', 0.55);
+    box(s, cx - 0.745, cy, 0.015, 0.055, 2.04, 0.35, '#b3c1cc', 0.6);
+    box(s, cx + 0.745, cy, 0.015, 0.055, 2.04, 0.35, '#a4b6c2', 0.6);
+    box(s, cx, cy + 1.0, 0.015, 1.5, 0.055, 0.35, '#ced8df', 0.6);
+    box(s, cx, cy - 1.0, 0.015, 1.5, 0.055, 0.35, '#aabcc8', 0.6);
+    box(s, cx, cy, -0.075, 1.36, 1.87, 0.025, '#b8c6ce', 0.65);
+    for (const x of [-1.08, 0.1]) for (const y of [0.88, 2.56]) screw(s, x, y, -0.045, null, false, 0.022);
+    for (const y of [2.08, 0.91]) this.rail(s, -0.5, y, 1.24);
+    for (const x of [-1.16, 0.15]) this.duct(s, x, 1.73, 0.075, 1.72);
+    for (const y of [2.39, 1.12, 0.83]) this.duct(s, -0.505, y, 1.235, 0.075);
+    this.door = new T.Group();
+    this.door.position.set(0.29, 1.73, 0.19);
+    this.door.rotation.y = this.doorAngle;
+    s.add(this.door);
+    box(this.door, -0.75, 0, 0, 1.48, 2.0, 0.045, '#c3d0da', 0.65);
+    for (const x of [-1.46, -0.04]) box(this.door, x, 0, -0.03, 0.025, 1.94, 0.04, '#81959f');
+    for (const y of [-0.96, 0.96]) box(this.door, -0.75, y, -0.03, 1.42, 0.025, 0.04, '#81959f');
+    for (const y of [-0.65, 0.65]) cyl(s, 0.29, 1.73 + y, 0.19, 0.035, 0.15, '#849eae', 'y', 0.8);
+    for (const z of [0.06, -0.06]) {
+      const handle = box(this.door, -1.32, -0.1, z, 0.065, 0.24, 0.06, '#2c414e', 0.3);
+      handle.userData.action = { kind: 'door' };
+    }
+    const handleHit = box(this.door, -1.32, -0.1, 0, 0.12, 0.3, 0.2, '#2c414e');
+    handleHit.material = new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+    handleHit.userData.action = { kind: 'door' };
+    label(this.door, 'PORTA', -1.32, -0.3, 0.027, 0.16, 0.04);
+    const rearLabel = label(this.door, 'PORTA', -1.32, -0.3, -0.027, 0.16, 0.04);
+    rearLabel.rotation.y = Math.PI;
+    box(s, 0, 0.62, 0.72, 3.6, 0.1, 1.12, '#a6b9c4', 0.45);
+    for (const x of [-1.55, 1.55]) {
+      box(s, x, 0.29, 0.33, 0.06, 0.6, 0.06, '#526d7c', 0.6);
+      box(s, x, 0.29, 1.1, 0.06, 0.6, 0.06, '#526d7c', 0.6);
+    }
+    box(s, 0, 0.41, 1.13, 3.14, 0.06, 0.05, '#607c8c', 0.6);
+    label(s, 'BANCADA DE MONTAGEM', 0, 0.675, 1.16, 0.65, 0.055, '#365769', '#a6b9c4', -Math.PI / 2);
+    label(s, 'PAINÉIS ELÉTRICOS', 1.85, 1.15, -0.282, 0.42, 0.14, '#385263', '#d8e1de');
+    label(s, 'COMANDO 24 Vcc', -0.5, 2.65, 0.065, 0.35, 0.055);
+    label(this.door, 'PARADA', -1.02, -0.72, 0.027, 0.22, 0.045);
+    label(this.door, 'PARTIDA', -0.49, -0.72, 0.027, 0.22, 0.045);
+    const rearRoute = new T.Group();
+    rearRoute.position.z = -0.115;
+    this.door.add(rearRoute);
+    this.duct(rearRoute, -0.12, 0, 0.06, 1.7);
+    this.duct(rearRoute, -0.68, -0.68, 1.06, 0.06);
+    this.makeSupply();
+    this.makeLamps();
+  }
+  rail(p, x, y, w) {
+    box(p, x, y, -0.025, w, 0.055, 0.04, '#a8bcc9', 0.85);
+    box(p, x, y + 0.025, 0, w, 0.008, 0.015, '#e3eaf0', 0.8);
+    box(p, x, y - 0.025, 0, w, 0.008, 0.015, '#8399a9', 0.8);
+    for (let xx = x - w / 2 + 0.04; xx < x + w / 2; xx += 0.085)
+      box(p, xx, y, 0.001, 0.04, 0.012, 0.004, '#526b78', 0.4);
+  }
+  duct(p, x, y, w, h) {
+    // Canaleta aberta: base contínua e dentes nas duas laterais, sem traços sobrepostos.
+    const g = new T.Group();
+    g.userData.action = { kind: 'route' };
+    g.position.set(x, y, 0);
+    p.add(g);
+    const vertical = h > w,
+      length = vertical ? h : w,
+      width = vertical ? w : h;
+    const part = (u, v, z, a, b, d, color) =>
+      vertical ? box(g, u, v, z, a, b, d, color) : box(g, v, u, z, b, a, d, color);
+    part(0, 0, -0.026, width, length, 0.012, '#c3c5bf');
+    const cover = vertical
+      ? box(g, 0, 0, 0.073, width, length, 0.014, '#c8cac4')
+      : box(g, 0, 0, 0.073, length, width, 0.014, '#c8cac4');
+    cover.visible = false;
+    this.ductCovers.push(cover);
+    for (const side of [-1, 1]) {
+      part(side * (width / 2 - 0.004), 0, -0.009, 0.008, length, 0.026, '#b6b9b3');
+      for (let k = -length / 2 + 0.012; k < length / 2 - 0.009; k += 0.03) {
+        part(side * (width / 2 - 0.004), k, 0.029, 0.008, 0.018, 0.058, '#c8cac4');
+        part(side * (width / 2 - 0.009), k, 0.059, 0.016, 0.018, 0.005, '#d5d6cf');
+      }
+    }
+    for (let k = -length / 2 + 0.12; k < length / 2; k += 0.34) {
+      const x = vertical ? 0 : k,
+        y = vertical ? k : 0;
+      screw(g, x, y, -0.015, null, true, 0.01);
+    }
+    batchDuct(g, cover);
+  }
 
- makeSupply(){const p=this.scene;box(p,-.95,1.94,.09,.29,.43,.17,'#acbecb',.6);box(p,-.95,1.94,.18,.26,.40,.02,'#d6e0e7',.4);for(let i=0;i<9;i++)box(p,-1.055+i*.026,1.98,.194,.009,.20,.005,'#4e697c');label(p,'PS1 · 24 Vcc',-.95,2.09,.199,.24,.04);label(p,'FONTE CC',-.95,1.82,.199,.22,.036);}
- makeLamps(){this.lampMeshes=[];for(const [i,x]of [-1.14,-.75,-.36].entries()){cyl(this.door,x,.56,.044,.073,.046,'#738c9c','z',.8);const mesh=cyl(this.door,x,.56,.076,.058,.035,['#b9d7c5','#4da479','#b79a51'][i],'z',.1);mesh.material=new T.MeshStandardMaterial({color:['#c8dfd4','#218155','#b59649'][i],roughness:.28,emissive:'#000000',emissiveIntensity:0});this.lampMeshes.push(mesh);label(this.door,'H'+(i+1),x,.70,.031,.12,.04);box(this.door,x,.56,-.069,.10,.13,.09,'#2b4351');}}
- resize(){const r=this.el.getBoundingClientRect();this.renderer.setSize(r.width,r.height,false);this.dirty=true;this.camera.aspect=r.width/r.height;this.camera.updateProjectionMatrix();}
- fit(mode='general'){if(this.vr?.active)return;if(mode==='general'){this.camera.position.set(3.1,2.6,4.8);this.controls.target.set(0,1.48,.25);}if(mode==='panel'){this.setDoor(true);this.camera.position.set(.2,2.05,2.9);this.controls.target.set(-.42,1.75,.12);}if(mode==='distribution'){this.setDoor(true);this.camera.position.set(-.20,1.45,1.85);this.controls.target.set(-.50,1.00,.12);}if(mode==='bench'){this.camera.position.set(1.0,2.5,2.25);this.controls.target.set(0,.68,.76);}if(mode==='front'){this.setDoor(false);this.camera.position.set(.1,2.05,3.6);this.controls.target.set(-.45,1.7,.2);}this.controls.update();}
- setDoor(open){this.doorTarget=open?2.48:0;this.dirty=true;this.onDoorChange?.(open);}
+  makeSupply() {
+    const p = this.scene;
+    box(p, -0.95, 1.94, 0.09, 0.29, 0.43, 0.17, '#acbecb', 0.6);
+    box(p, -0.95, 1.94, 0.18, 0.26, 0.4, 0.02, '#d6e0e7', 0.4);
+    for (let i = 0; i < 9; i++) box(p, -1.055 + i * 0.026, 1.98, 0.194, 0.009, 0.2, 0.005, '#4e697c');
+    label(p, 'PS1 · 24 Vcc', -0.95, 2.09, 0.199, 0.24, 0.04);
+    label(p, 'FONTE CC', -0.95, 1.82, 0.199, 0.22, 0.036);
+  }
+  makeLamps() {
+    this.lampMeshes = [];
+    for (const [i, x] of [-1.14, -0.75, -0.36].entries()) {
+      cyl(this.door, x, 0.56, 0.044, 0.073, 0.046, '#738c9c', 'z', 0.8);
+      const mesh = cyl(
+        this.door,
+        x,
+        0.56,
+        0.076,
+        0.058,
+        0.035,
+        ['#b9d7c5', '#4da479', '#b79a51'][i],
+        'z',
+        0.1,
+      );
+      mesh.material = new T.MeshStandardMaterial({
+        color: ['#c8dfd4', '#218155', '#b59649'][i],
+        roughness: 0.28,
+        emissive: '#000000',
+        emissiveIntensity: 0,
+      });
+      this.lampMeshes.push(mesh);
+      label(this.door, 'H' + (i + 1), x, 0.7, 0.031, 0.12, 0.04);
+      box(this.door, x, 0.56, -0.069, 0.1, 0.13, 0.09, '#2b4351');
+    }
+  }
+  resize() {
+    const r = this.el.getBoundingClientRect();
+    this.renderer.setSize(r.width, r.height, false);
+    this.dirty = true;
+    this.camera.aspect = r.width / r.height;
+    this.camera.updateProjectionMatrix();
+  }
+  fit(mode = 'general') {
+    if (this.vr?.active) return;
+    if (mode === 'general') {
+      this.camera.position.set(2.5, 2.4, 4.4);
+      this.controls.target.set(-0.2, 1.36, 0.2);
+    }
+    if (mode === 'panel') {
+      this.setDoor(true);
+      this.camera.position.set(0.2, 2.05, 2.9);
+      this.controls.target.set(-0.42, 1.75, 0.12);
+    }
+    if (mode === 'distribution') {
+      this.setDoor(true);
+      this.camera.position.set(-0.2, 1.45, 1.85);
+      this.controls.target.set(-0.5, 1.0, 0.12);
+    }
+    if (mode === 'bench') {
+      this.camera.position.set(1.0, 2.5, 2.25);
+      this.controls.target.set(0, 0.68, 0.76);
+    }
+    if (mode === 'front') {
+      this.setDoor(false);
+      this.camera.position.set(0.1, 2.05, 3.6);
+      this.controls.target.set(-0.45, 1.7, 0.2);
+    }
+    this.controls.update();
+  }
+  setDoor(open) {
+    this.doorTarget = open ? 2.48 : 0;
+    this.dirty = true;
+    this.onDoorChange?.(open);
+  }
 
- focus(id){if(this.vr?.active)return;const g=this.hosts[id];if(!g)return;const p=g.getWorldPosition(new T.Vector3());this.controls.target.copy(p);const dir=new T.Vector3(.8,.45,1.6);if(id==='S0'||id==='S1'){g.getWorldQuaternion(new T.Quaternion());dir.set(-.45,.3,1.45);}this.camera.position.copy(p).add(dir);this.controls.update();}
- setHint(action){this.traceHint=action?.kind==='trace';if(this.traceSession)this.drawTrace();this.hintAction=action?.kind==='trace'?null:action;this.dirty=true;if(!action)this.hintMarker.hidden=true;}
- updateHint(){const a=this.hintAction;if(!a){this.hintMarker.hidden=true;return;}let target=null;this.scene.traverse(o=>{const b=o.userData.action;if(!target&&b&&Object.entries(a).every(([k,v])=>b[k]===v))target=o;});if(!target){this.hintMarker.hidden=true;return;}const p=target.getWorldPosition(new T.Vector3()).project(this.camera);this.hintMarker.hidden=p.z>1||p.z< -1||Math.abs(p.x)>1||Math.abs(p.y)>1;this.hintMarker.style.left=(p.x+1)*this.el.clientWidth/2+'px';this.hintMarker.style.top=(1-p.y)*this.el.clientHeight/2+'px';}
+  focus(id) {
+    if (this.vr?.active) return;
+    const g = this.hosts[id];
+    if (!g) return;
+    const p = g.getWorldPosition(new T.Vector3());
+    this.controls.target.copy(p);
+    const dir = new T.Vector3(0.8, 0.45, 1.6);
+    if (id === 'S0' || id === 'S1') {
+      g.getWorldQuaternion(new T.Quaternion());
+      dir.set(-0.45, 0.3, 1.45);
+    }
+    this.camera.position.copy(p).add(dir);
+    this.controls.update();
+  }
+  setHint(action) {
+    this.traceHint = action?.kind === 'trace';
+    if (this.traceSession) this.drawTrace();
+    this.hintAction = action?.kind === 'trace' ? null : action;
+    this.dirty = true;
+    if (!action) this.hintMarker.hidden = true;
+  }
+  updateHint() {
+    const a = this.hintAction;
+    if (!a) {
+      this.hintMarker.hidden = true;
+      return;
+    }
+    let target = null;
+    this.scene.traverse(o => {
+      const b = o.userData.action;
+      if (!target && b && Object.entries(a).every(([k, v]) => b[k] === v)) target = o;
+    });
+    if (!target) {
+      this.hintMarker.hidden = true;
+      return;
+    }
+    const p = target.getWorldPosition(new T.Vector3()).project(this.camera);
+    this.hintMarker.hidden = p.z > 1 || p.z < -1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1;
+    this.hintMarker.style.left = ((p.x + 1) * this.el.clientWidth) / 2 + 'px';
+    this.hintMarker.style.top = ((1 - p.y) * this.el.clientHeight) / 2 + 'px';
+  }
 
- zoom(f){if(this.vr?.active)return;this.camera.position.sub(this.controls.target).multiplyScalar(f).add(this.controls.target);this.controls.update();}
- terminal(parent,id,x,y,z,owner=null){const pushin=/^X[1-4]_/.test(id);const g=new T.Group();g.position.set(x,y,z);parent.add(g);box(g,0,0,0,.055,.077,.035,'#293f4d');if(pushin){const release=box(g,0,.014,.024,.025,.018,.008,'#e48c30');release.userData.action={kind:'terminal',id};}else screw(g,0,.014,.024,{kind:'terminal',id},false,.015);const mouth=cyl(g,0,-.022,.021,.016,.009,'#0d222d','z',.2);mouth.userData.action={kind:'terminal',id};label(g,id==='P'?'+24':id==='N'?'0 V':id.startsWith('H')?(id.endsWith('p')?'+':'−'):id.startsWith('X')?id.split('_')[1]:id.replace(/^STOP/,'').replace(/^START/,'').replace(/^K/,'').replace(/^F/,''),0,.06,.022,.066,.028);g.userData.action={kind:'terminal',id};this.terminals[id]=g;return g;}
- component(parent,id,pos,r){const g=new T.Group();g.position.copy(pos);parent.add(g);g.userData.action={kind:'mount',id,op:'pull'};this.hosts[id]=g;
- if(/^X[1-4]$/.test(id)){const colors={X1:'#b75945',X2:'#468bb3',X3:'#aab3b6',X4:'#aab3b6'};box(g,0,0,0,.22,.21,.12,colors[id]);box(g,0,0,.065,.20,.19,.014,'#d2d8d3');for(let i=0;i<6;i++)this.terminal(g,id+'_'+i,-.068+(i%3)*.068,i<3?.053:-.038,.09);const latch=box(g,0,-.13,.045,.075,.025,.055,r.lock?'#4e9f87':'#b59866');latch.userData.action={kind:'mount',id,op:'latch'};label(g,id==='X1'?'+24 V':id==='X2'?'0 V':id==='X3'?'96 / RAMOS':'A1 / RAMOS',0,.16,.06,.19,.038);
- }else if(id==='KM1'){box(g,0,0,0,.30,.43,.18,'#243541');box(g,0,0,.098,.27,.38,.025,'#d0d1c8');for(const side of [-1,1])for(let i=0;i<7;i++)box(g,side*.153,-.12+i*.04,.015,.006,.016,.10,'#101b22');for(const yy of [-.155,.155])for(let i=0;i<5;i++)screw(g,-.11+i*.055,yy,.125,null,false,.016);label(g,'CWC',-.055,.085,.115,.12,.04,'#36566f','#d0d1c8');label(g,'24 Vcc',-.04,-.075,.116,.16,.035,'#375a70','#d0d1c8');box(g,.065,.015,.125,.065,.07,.024,'#445f74');box(g,.065,.015,.141,.037,.04,.009,this.state.k?'#cad8b9':'#273e50');const latch=box(g,0,-.247,.13,.10,.035,.08,r.lock?'#4e9f87':'#b59866');latch.userData.action={kind:'mount',id,op:'latch'};box(g,.23,0,.01,.10,.38,.14,'#243947');label(g,'1 NA',.23,0,.087,.078,.04);this.terminal(g,'A1',.125,.18,.12);this.terminal(g,'A2',.125,-.18,.12);this.terminal(g,'K13',.06,.18,.12);this.terminal(g,'K14',.06,-.18,.12);this.terminal(g,'K23',.23,.18,.10);this.terminal(g,'K24',.23,-.18,.10);for(let i=0;i<3;i++)box(g,-.11+i*.065,-.245,.02,.013,.07,.026,'#a28c70',.65);
- }else if(id==='FT1'){box(g,0,0,0,.31,.29,.17,'#263b4b');box(g,0,0,.094,.28,.26,.025,'#cbcfc7');for(let i=0;i<9;i++){const angle=i*Math.PI*2/9;box(g,.082+Math.sin(angle)*.049,.01+Math.cos(angle)*.049,.113,.004,.007,.005,'#4a5457');}label(g,'RW17',0,.09,.111,.22,.035,'#335773','#b2c4d4');box(g,-.085,.015,.117,.035,.035,.025,'#ab4439');box(g,-.03,.015,.117,.035,.035,.025,'#347ca9');cyl(g,.082,.01,.12,.037,.015,'#d6e0e6');box(g,.083,.018,.131,.006,.032,.005,'#3b5c70');label(g,'1,68 A',.08,-.054,.114,.09,.026);for(let i=0;i<3;i++){const x=-.105+i*.105;box(g,x,.18,.015,.014,.08,.025,'#a58a69',.7);screw(g,x,.14,.15,{kind:'mount',id,op:'screw',index:i},!!r.screws?.[i]);screw(g,x,-.105,.12,null);}
- this.terminal(g,'F95',-.195,.045,.08);this.terminal(g,'F96',-.195,-.10,.08);this.terminal(g,'F97',.195,.045,.08);this.terminal(g,'F98',.195,-.10,.08);
- }else{cyl(g,0,0,0,.043,.08,'#698391');if(r.flange)this.flangeModel(g,id,r);
- if(r.block)this.blockModel(g,id,r);
- }
- const sticker=label(g,r.label||'Etiqueta',0,id==='FT1'?-.22:id==='KM1'?.285:id.startsWith('X')?-.18:-.18,.12,.16,.038);sticker.userData.action={kind:'mount',id,op:'label'};return g;}
- flangeModel(g,id,r){box(g,0,0,.037,.14,.21,.05,'#253947');cyl(g,0,0,.067,.04,.012,'#6e8697');screw(g,-.045,.075,.072,{kind:'mount',id,op:'screw',index:0},!!r.screws?.[0]);screw(g,.045,-.075,.072,{kind:'mount',id,op:'screw',index:1},!!r.screws?.[1]);}
- blockModel(g,id,r){const b=box(g,0,0,.103,.047,.19,.08,'#273a47');b.userData.action={kind:'mount',id,op:r.snapped?'pull':'snap'};box(g,.032,0,.115,.02,.025,.025,r.block==='NF'?'#b43e36':'#36886b');label(g,r.block,0,.025,.146,.041,.025,'#dce7ec','#273a47');screw(g,0,.068,.15,null);screw(g,0,-.068,.15,null);if(this.state.installed.includes(id)){this.terminal(g,id==='S0'?'STOP1':'START3',0,.075,.16);this.terminal(g,id==='S0'?'STOP2':'START4',0,-.075,.16);}}
+  zoom(f) {
+    if (this.vr?.active) return;
+    this.camera.position.sub(this.controls.target).multiplyScalar(f).add(this.controls.target);
+    this.controls.update();
+  }
+  terminal(parent, id, x, y, z, owner = null) {
+    const pushin = /^X[1-4]_/.test(id);
+    const g = new T.Group();
+    g.position.set(x, y, z);
+    parent.add(g);
+    box(g, 0, 0, 0, 0.055, 0.077, 0.035, '#293f4d');
+    if (pushin) {
+      const release = box(g, 0, 0.014, 0.024, 0.025, 0.018, 0.008, '#e48c30');
+      release.userData.action = { kind: 'terminal', id };
+    } else screw(g, 0, 0.014, 0.024, { kind: 'terminal', id }, false, 0.015);
+    const mouth = cyl(g, 0, -0.022, 0.021, 0.016, 0.009, '#0d222d', 'z', 0.2);
+    mouth.userData.action = { kind: 'terminal', id };
+    label(
+      g,
+      id === 'P'
+        ? '+24'
+        : id === 'N'
+          ? '0 V'
+          : id.startsWith('H')
+            ? id.endsWith('p')
+              ? '+'
+              : '−'
+            : id.startsWith('X')
+              ? id.split('_')[1]
+              : id
+                  .replace(/^STOP/, '')
+                  .replace(/^START/, '')
+                  .replace(/^K/, '')
+                  .replace(/^F/, ''),
+      0,
+      0.06,
+      0.022,
+      0.066,
+      0.028,
+    );
+    g.userData.action = { kind: 'terminal', id };
+    this.terminals[id] = g;
+    return g;
+  }
+  component(parent, id, pos, r) {
+    const g = new T.Group();
+    g.position.copy(pos);
+    parent.add(g);
+    g.userData.action = { kind: 'mount', id, op: 'pull' };
+    this.hosts[id] = g;
+    if (/^X[1-4]$/.test(id)) {
+      const colors = { X1: '#b75945', X2: '#468bb3', X3: '#aab3b6', X4: '#aab3b6' };
+      box(g, 0, 0, 0, 0.22, 0.21, 0.12, colors[id]);
+      box(g, 0, 0, 0.065, 0.2, 0.19, 0.014, '#d2d8d3');
+      for (let i = 0; i < 6; i++)
+        this.terminal(g, id + '_' + i, -0.068 + (i % 3) * 0.068, i < 3 ? 0.053 : -0.038, 0.09);
+      const latch = box(g, 0, -0.13, 0.045, 0.075, 0.025, 0.055, r.lock ? '#4e9f87' : '#b59866');
+      latch.userData.action = { kind: 'mount', id, op: 'latch' };
+      label(
+        g,
+        id === 'X1' ? '+24 V' : id === 'X2' ? '0 V' : id === 'X3' ? '96 / RAMOS' : 'A1 / RAMOS',
+        0,
+        0.16,
+        0.06,
+        0.19,
+        0.038,
+      );
+    } else if (id === 'KM1') {
+      box(g, 0, 0, 0, 0.3, 0.43, 0.18, '#243541');
+      box(g, 0, 0, 0.098, 0.27, 0.38, 0.025, '#d0d1c8');
+      for (const side of [-1, 1])
+        for (let i = 0; i < 7; i++)
+          box(g, side * 0.153, -0.12 + i * 0.04, 0.015, 0.006, 0.016, 0.1, '#101b22');
+      for (const yy of [-0.155, 0.155])
+        for (let i = 0; i < 5; i++) screw(g, -0.11 + i * 0.055, yy, 0.125, null, false, 0.016);
+      label(g, 'CWC', -0.055, 0.085, 0.115, 0.12, 0.04, '#36566f', '#d0d1c8');
+      label(g, '24 Vcc', -0.04, -0.075, 0.116, 0.16, 0.035, '#375a70', '#d0d1c8');
+      box(g, 0.065, 0.015, 0.125, 0.065, 0.07, 0.024, '#445f74');
+      box(g, 0.065, 0.015, 0.141, 0.037, 0.04, 0.009, this.state.k ? '#cad8b9' : '#273e50');
+      const latch = box(g, 0, -0.247, 0.13, 0.1, 0.035, 0.08, r.lock ? '#4e9f87' : '#b59866');
+      latch.userData.action = { kind: 'mount', id, op: 'latch' };
+      box(g, 0.23, 0, 0.01, 0.1, 0.38, 0.14, '#243947');
+      label(g, '1 NA', 0.23, 0, 0.087, 0.078, 0.04);
+      this.terminal(g, 'A1', 0.125, 0.18, 0.12);
+      this.terminal(g, 'A2', 0.125, -0.18, 0.12);
+      this.terminal(g, 'K13', 0.06, 0.18, 0.12);
+      this.terminal(g, 'K14', 0.06, -0.18, 0.12);
+      this.terminal(g, 'K23', 0.23, 0.18, 0.1);
+      this.terminal(g, 'K24', 0.23, -0.18, 0.1);
+      for (let i = 0; i < 3; i++)
+        box(g, -0.11 + i * 0.065, -0.245, 0.02, 0.013, 0.07, 0.026, '#a28c70', 0.65);
+    } else if (id === 'FT1') {
+      box(g, 0, 0, 0, 0.31, 0.29, 0.17, '#263b4b');
+      box(g, 0, 0, 0.094, 0.28, 0.26, 0.025, '#cbcfc7');
+      for (let i = 0; i < 9; i++) {
+        const angle = (i * Math.PI * 2) / 9;
+        box(
+          g,
+          0.082 + Math.sin(angle) * 0.049,
+          0.01 + Math.cos(angle) * 0.049,
+          0.113,
+          0.004,
+          0.007,
+          0.005,
+          '#4a5457',
+        );
+      }
+      label(g, 'RW17', 0, 0.09, 0.111, 0.22, 0.035, '#335773', '#b2c4d4');
+      box(g, -0.085, 0.015, 0.117, 0.035, 0.035, 0.025, '#ab4439');
+      box(g, -0.03, 0.015, 0.117, 0.035, 0.035, 0.025, '#347ca9');
+      cyl(g, 0.082, 0.01, 0.12, 0.037, 0.015, '#d6e0e6');
+      box(g, 0.083, 0.018, 0.131, 0.006, 0.032, 0.005, '#3b5c70');
+      label(g, '1,68 A', 0.08, -0.054, 0.114, 0.09, 0.026);
+      for (let i = 0; i < 3; i++) {
+        const x = -0.105 + i * 0.105;
+        box(g, x, 0.18, 0.015, 0.014, 0.08, 0.025, '#a58a69', 0.7);
+        screw(g, x, 0.14, 0.15, { kind: 'mount', id, op: 'screw', index: i }, !!r.screws?.[i]);
+        screw(g, x, -0.105, 0.12, null);
+      }
+      this.terminal(g, 'F95', -0.195, 0.045, 0.08);
+      this.terminal(g, 'F96', -0.195, -0.1, 0.08);
+      this.terminal(g, 'F97', 0.195, 0.045, 0.08);
+      this.terminal(g, 'F98', 0.195, -0.1, 0.08);
+    } else {
+      cyl(g, 0, 0, 0, 0.043, 0.08, '#698391');
+      if (r.flange) this.flangeModel(g, id, r);
+      if (r.block) this.blockModel(g, id, r);
+    }
+    const sticker = label(
+      g,
+      r.label || 'Etiqueta',
+      0,
+      id === 'FT1' ? -0.22 : id === 'KM1' ? 0.285 : id.startsWith('X') ? -0.18 : -0.18,
+      0.12,
+      0.16,
+      0.038,
+    );
+    sticker.userData.action = { kind: 'mount', id, op: 'label' };
+    return g;
+  }
+  flangeModel(g, id, r) {
+    box(g, 0, 0, 0.037, 0.14, 0.21, 0.05, '#253947');
+    cyl(g, 0, 0, 0.067, 0.04, 0.012, '#6e8697');
+    screw(g, -0.045, 0.075, 0.072, { kind: 'mount', id, op: 'screw', index: 0 }, !!r.screws?.[0]);
+    screw(g, 0.045, -0.075, 0.072, { kind: 'mount', id, op: 'screw', index: 1 }, !!r.screws?.[1]);
+  }
+  blockModel(g, id, r) {
+    const b = box(g, 0, 0, 0.103, 0.047, 0.19, 0.08, '#273a47');
+    b.userData.action = { kind: 'mount', id, op: r.snapped ? 'pull' : 'snap' };
+    box(g, 0.032, 0, 0.115, 0.02, 0.025, 0.025, r.block === 'NF' ? '#b43e36' : '#36886b');
+    label(g, r.block, 0, 0.025, 0.146, 0.041, 0.025, '#dce7ec', '#273a47');
+    screw(g, 0, 0.068, 0.15, null);
+    screw(g, 0, -0.068, 0.15, null);
+    if (this.state.installed.includes(id)) {
+      this.terminal(g, id === 'S0' ? 'STOP1' : 'START3', 0, 0.075, 0.16);
+      this.terminal(g, id === 'S0' ? 'STOP2' : 'START4', 0, -0.075, 0.16);
+    }
+  }
 
- buttonFront(id,r,parent=this.doorParts,x=id==='S0'?-1.02:-.49,y=-.37){if(!r?.body)return;const face=cyl(parent,x,y,.055,.077,.045,'#8ba1b0','z',.8);const b=cyl(parent,x,y,.085,.061,.04,id==='S0'?'#a93d37':'#297955','z',.1);b.userData.action={kind:'button',id};face.userData.action={kind:'button',id};label(parent,id,x,y-.19,.027,.11,.035);}
- slot(parent,id,x,y,z,w,h,back=false){const g=new T.Group();g.position.set(x,y,z);if(back)g.rotation.y=Math.PI;parent.add(g);g.userData.action={kind:'slot',id};const m=box(g,0,0,0,w,h,.025,'#5cc0cc');m.material=new T.MeshBasicMaterial({color:'#70cad4',transparent:true,opacity:this.state.held==='body:'+id?.2:.055,depthWrite:false});const edges=new T.LineSegments(new T.EdgesGeometry(m.geometry),new T.LineBasicMaterial({color:this.state.held==='body:'+id?'#1a8699':'#7f9ea8',transparent:true,opacity:.65}));g.add(edges);m.userData.action={kind:'slot',id};label(g,id,0,0,.016,.15,.045,'#537b8d','#d2e0e5');}
- rebuild(state){this.dirty=true;this.state=state;disposeGroup(this.main);disposeGroup(this.doorParts);this.terminals={};this.hosts={};const p=this.main;this.terminal(p,'P',-.995,1.63,.20);this.terminal(p,'N',-.82,1.63,.20);for(let i=0;i<3;i++){const g=new T.Group();g.position.set([-1.14,-.75,-.36][i],.56,-.13);g.rotation.y=Math.PI;this.doorParts.add(g);this.terminal(g,'H'+(i+1)+'p',-.043,-.015,0);this.terminal(g,'H'+(i+1)+'n',.043,-.015,0);}
- for(const id of ['KM1','FT1','S0','S1','X1','X2','X3','X4']){const r=state.mounts[id]||{};if(id==='KM1'||id==='FT1'||id.startsWith('X')){const pos=id.startsWith('X')?new T.Vector3(-.97+(Number(id[1])-1)*.29,.95,.13):new T.Vector3(-.43,id==='KM1'?1.96:1.53,.13);if(r.body)this.component(p,id,pos,r);else this.slot(p,id,pos.x,pos.y,.08,.46,id==='KM1'?.48:.34);}else{const x=id==='S0'?-1.02:-.49;if(r.body){const anchor=new T.Group();anchor.position.set(x,-.37,-.055);anchor.rotation.y=Math.PI;this.doorParts.add(anchor);this.component(anchor,id,new T.Vector3(),r);this.buttonFront(id,r);}else this.slot(this.doorParts,id,x,-.37,-.075,.22,.28,true);}}
- if(state.pending&&state.pending.state.routed)this.makeWireBench(state.pending);else{label(p,'PREPARAÇÃO DOS CONDUTORES',0,.677,.7,.76,.055,'#4b6779','#a6b9c4',-Math.PI/2);}
- this.scene.updateMatrixWorld(true);this.redrawWires();this.updateLights();this.setTool(state.tool);for(const cover of this.ductCovers)cover.visible=!!state.covers;this.highlightDirectActions();this.syncTrace();}
- highlightDirectActions(){if(this.state.power||this.state.held)return;const actions=[];for(const id of ['KM1','FT1','S0','S1','X1','X2','X3','X4']){const r=this.state.mounts[id];if(!r?.body)continue;let op=null;if((id==='KM1'||id.startsWith('X'))&&!r.lock)op='latch';else if(['S0','S1'].includes(id)&&r.block&&!r.snapped)op='snap';else if(!r.retained&&((id==='KM1'||id.startsWith('X'))?r.lock:id==='FT1'?[0,1,2].every(i=>r.screws?.[i]):r.snapped))op='pull';if(op)actions.push({kind:'mount',id,op});}
- const highlighted=new Set();this.main.traverse(o=>this.tintAction(o,actions,highlighted));this.doorParts.traverse(o=>this.tintAction(o,actions,highlighted));}
- tintAction(o,actions,seen){const a=o.userData.action;if(!a||!actions.some(b=>b.id===a.id&&b.op===a.op)||seen.has(a.id))return;const mesh=o.isMesh?o:o.children.find(m=>m.isMesh);if(!mesh)return;seen.add(a.id);mesh.material=mesh.material.clone();mesh.userData.affordance=true;mesh.material.color.lerp(new T.Color('#69c9cf'),.30);if(mesh.material.emissive){mesh.material.emissive.set('#215d64');mesh.material.emissiveIntensity=.35;}const border=new T.LineSegments(new T.EdgesGeometry(mesh.geometry),new T.LineBasicMaterial({color:'#69e3e4',transparent:true,opacity:.85}));border.userData.affordance=true;mesh.add(border);}
+  buttonFront(id, r, parent = this.doorParts, x = id === 'S0' ? -1.02 : -0.49, y = -0.37) {
+    if (!r?.body) return;
+    const face = cyl(parent, x, y, 0.055, 0.077, 0.045, '#8ba1b0', 'z', 0.8);
+    const b = cyl(parent, x, y, 0.085, 0.061, 0.04, id === 'S0' ? '#a93d37' : '#297955', 'z', 0.1);
+    b.userData.action = { kind: 'button', id };
+    face.userData.action = { kind: 'button', id };
+    label(parent, id, x, y - 0.19, 0.027, 0.11, 0.035);
+  }
+  slot(parent, id, x, y, z, w, h, back = false) {
+    const g = new T.Group();
+    g.position.set(x, y, z);
+    if (back) g.rotation.y = Math.PI;
+    parent.add(g);
+    g.userData.action = { kind: 'slot', id };
+    const m = box(g, 0, 0, 0, w, h, 0.025, '#5cc0cc');
+    m.material = new T.MeshBasicMaterial({
+      color: '#70cad4',
+      transparent: true,
+      opacity: this.state.held === 'body:' + id ? 0.2 : 0.055,
+      depthWrite: false,
+    });
+    const edges = new T.LineSegments(
+      new T.EdgesGeometry(m.geometry),
+      new T.LineBasicMaterial({
+        color: this.state.held === 'body:' + id ? '#1a8699' : '#7f9ea8',
+        transparent: true,
+        opacity: 0.65,
+      }),
+    );
+    g.add(edges);
+    m.userData.action = { kind: 'slot', id };
+    label(g, id, 0, 0, 0.016, 0.15, 0.045, '#537b8d', '#d2e0e5');
+  }
+  rebuild(state) {
+    this.dirty = true;
+    this.state = state;
+    disposeGroup(this.main);
+    disposeGroup(this.doorParts);
+    this.terminals = {};
+    this.hosts = {};
+    const p = this.main;
+    this.terminal(p, 'P', -0.995, 1.63, 0.2);
+    this.terminal(p, 'N', -0.82, 1.63, 0.2);
+    for (let i = 0; i < 3; i++) {
+      const g = new T.Group();
+      g.position.set([-1.14, -0.75, -0.36][i], 0.56, -0.13);
+      g.rotation.y = Math.PI;
+      this.doorParts.add(g);
+      this.terminal(g, 'H' + (i + 1) + 'p', -0.043, -0.015, 0);
+      this.terminal(g, 'H' + (i + 1) + 'n', 0.043, -0.015, 0);
+    }
+    for (const id of ['KM1', 'FT1', 'S0', 'S1', 'X1', 'X2', 'X3', 'X4']) {
+      const r = state.mounts[id] || {};
+      if (id === 'KM1' || id === 'FT1' || id.startsWith('X')) {
+        const pos = id.startsWith('X')
+          ? new T.Vector3(-0.97 + (Number(id[1]) - 1) * 0.29, 0.95, 0.13)
+          : new T.Vector3(-0.43, id === 'KM1' ? 1.96 : 1.53, 0.13);
+        if (r.body) this.component(p, id, pos, r);
+        else this.slot(p, id, pos.x, pos.y, 0.08, 0.46, id === 'KM1' ? 0.48 : 0.34);
+      } else {
+        const x = id === 'S0' ? -1.02 : -0.49;
+        if (r.body) {
+          const anchor = new T.Group();
+          anchor.position.set(x, -0.37, -0.055);
+          anchor.rotation.y = Math.PI;
+          this.doorParts.add(anchor);
+          this.component(anchor, id, new T.Vector3(), r);
+          this.buttonFront(id, r);
+        } else this.slot(this.doorParts, id, x, -0.37, -0.075, 0.22, 0.28, true);
+      }
+    }
+    if (state.pending && state.pending.state.routed) this.makeWireBench(state.pending);
+    else {
+      label(p, 'PREPARAÇÃO DOS CONDUTORES', 0, 0.677, 0.7, 0.76, 0.055, '#4b6779', '#a6b9c4', -Math.PI / 2);
+    }
+    this.scene.updateMatrixWorld(true);
+    this.redrawWires();
+    this.updateLights();
+    this.setTool(state.tool);
+    for (const cover of this.ductCovers) cover.visible = !!state.covers;
+    this.highlightDirectActions();
+    this.syncTrace();
+  }
+  highlightDirectActions() {
+    if (this.state.power || this.state.held) return;
+    const actions = [];
+    for (const id of ['KM1', 'FT1', 'S0', 'S1', 'X1', 'X2', 'X3', 'X4']) {
+      const r = this.state.mounts[id];
+      if (!r?.body) continue;
+      let op = null;
+      if ((id === 'KM1' || id.startsWith('X')) && !r.lock) op = 'latch';
+      else if (['S0', 'S1'].includes(id) && r.block && !r.snapped) op = 'snap';
+      else if (
+        !r.retained &&
+        (id === 'KM1' || id.startsWith('X')
+          ? r.lock
+          : id === 'FT1'
+            ? [0, 1, 2].every(i => r.screws?.[i])
+            : r.snapped)
+      )
+        op = 'pull';
+      if (op) actions.push({ kind: 'mount', id, op });
+    }
+    const highlighted = new Set();
+    this.main.traverse(o => this.tintAction(o, actions, highlighted));
+    this.doorParts.traverse(o => this.tintAction(o, actions, highlighted));
+  }
+  tintAction(o, actions, seen) {
+    const a = o.userData.action;
+    if (!a || !actions.some(b => b.id === a.id && b.op === a.op) || seen.has(a.id)) return;
+    const mesh = o.isMesh ? o : o.children.find(m => m.isMesh);
+    if (!mesh) return;
+    seen.add(a.id);
+    mesh.material = mesh.material.clone();
+    mesh.userData.affordance = true;
+    mesh.material.color.lerp(new T.Color('#69c9cf'), 0.3);
+    if (mesh.material.emissive) {
+      mesh.material.emissive.set('#215d64');
+      mesh.material.emissiveIntensity = 0.35;
+    }
+    const border = new T.LineSegments(
+      new T.EdgesGeometry(mesh.geometry),
+      new T.LineBasicMaterial({ color: '#69e3e4', transparent: true, opacity: 0.85 }),
+    );
+    border.userData.affordance = true;
+    mesh.add(border);
+  }
 
- makeWireBench(w){const p=this.main,s=w.state,y=.70,z=.70;color: {
- line(p,[[-.60,y,z],[0,y,z],[.60,y,z]],w.color,.015);
- if(!s.cut){const marker=box(p,0,y+.008,z,.012,.02,.13,'#d5ba64');marker.userData.action={kind:'wire',op:'cut'};}
- for(const [end,x]of [['A',-.60],['B',.60]]){if(s['strip'+end])cyl(p,x+(end==='A'?-.045:.045),y,z,.008,.09,s['terminal'+end]?'#b9cad5':'#b59358','x',.75);const hit=box(p,x,y+.025,z,.15,.07,.16,'#67b3c4');hit.material=new T.MeshBasicMaterial({color:s['crimp'+end]?'#4fac95':'#78acbf',transparent:true,opacity:.09,depthWrite:false});hit.userData.action={kind:'wire',op:'tip',end};const tag=label(p,s['label'+end]||end,x*.65,y+.016,z,.13,.055,'#38576a',s['label'+end]?'#eee8cc':'#b8cad6',-Math.PI/2);tag.userData.action={kind:'wire',op:'label',end};label(p,'PONTA '+end,x,y+.006,z+.19,.2,.045,'#3f5c70','#a6b9c4',-Math.PI/2);}
- label(p,w.code+' · '+w.names,0,y+.009,z-.25,.95,.05,'#284858','#a6b9c4',-Math.PI/2);const bin=box(p,.94,.75,.65,.16,.14,.16,'#536f7f',.4);bin.userData.action={kind:'wire',op:'discard'};label(p,'DESCARTE',.94,.825,.65,.16,.035,'#e4edf2','#536f7f',-Math.PI/2);
- }}
+  makeWireBench(w) {
+    const p = this.main,
+      s = w.state,
+      y = 0.7,
+      z = 0.7;
+    color: {
+      line(
+        p,
+        [
+          [-0.6, y, z],
+          [0, y, z],
+          [0.6, y, z],
+        ],
+        w.color,
+        0.015,
+      );
+      if (!s.cut) {
+        const marker = box(p, 0, y + 0.008, z, 0.012, 0.02, 0.13, '#d5ba64');
+        marker.userData.action = { kind: 'wire', op: 'cut' };
+      }
+      for (const [end, x] of [
+        ['A', -0.6],
+        ['B', 0.6],
+      ]) {
+        if (s['strip' + end])
+          cyl(
+            p,
+            x + (end === 'A' ? -0.045 : 0.045),
+            y,
+            z,
+            0.008,
+            0.09,
+            s['terminal' + end] ? '#b9cad5' : '#b59358',
+            'x',
+            0.75,
+          );
+        const hit = box(p, x, y + 0.025, z, 0.15, 0.07, 0.16, '#67b3c4');
+        hit.material = new T.MeshBasicMaterial({
+          color: s['crimp' + end] ? '#4fac95' : '#78acbf',
+          transparent: true,
+          opacity: 0.09,
+          depthWrite: false,
+        });
+        hit.userData.action = { kind: 'wire', op: 'tip', end };
+        const tag = label(
+          p,
+          s['label' + end] || end,
+          x * 0.65,
+          y + 0.016,
+          z,
+          0.13,
+          0.055,
+          '#38576a',
+          s['label' + end] ? '#eee8cc' : '#b8cad6',
+          -Math.PI / 2,
+        );
+        tag.userData.action = { kind: 'wire', op: 'label', end };
+        label(p, 'PONTA ' + end, x, y + 0.006, z + 0.19, 0.2, 0.045, '#3f5c70', '#a6b9c4', -Math.PI / 2);
+      }
+      label(
+        p,
+        w.code + ' · ' + w.names,
+        0,
+        y + 0.009,
+        z - 0.25,
+        0.95,
+        0.05,
+        '#284858',
+        '#a6b9c4',
+        -Math.PI / 2,
+      );
+      const bin = box(p, 0.94, 0.75, 0.65, 0.16, 0.14, 0.16, '#536f7f', 0.4);
+      bin.userData.action = { kind: 'wire', op: 'discard' };
+      label(p, 'DESCARTE', 0.94, 0.825, 0.65, 0.16, 0.035, '#e4edf2', '#536f7f', -Math.PI / 2);
+    }
+  }
 
- routePoints(a,b,i=0){const aa=this.terminals[a].getWorldPosition(new T.Vector3()),bb=this.terminals[b].getWorldPosition(new T.Vector3());const z=.025+(i%6)*.003;const doorPoint=(x,y,d=-.10)=>this.door.localToWorld(new T.Vector3(x,y,d));
- const chain=id=>{const terminal=this.terminals[id].getWorldPosition(new T.Vector3());if(/^(H|STOP|START)/.test(id)){const local=this.door.worldToLocal(terminal.clone());return [new T.Vector3(.15,1.12,z),new T.Vector3(.15,1.06,.035),new T.Vector3(.20,.98,.035+Math.sin(this.doorAngle/2)*.20),doorPoint(-.06,-.62),doorPoint(-.12,-.68),doorPoint(-.12,local.y),doorPoint(local.x,local.y),terminal];}if(id.startsWith('X')){const side=Math.abs(terminal.x+1.16)<Math.abs(terminal.x-.15)?-1.16:.15,y=Number(id.split('_')[1])<3?1.12:.83;return [new T.Vector3(side,1.12,z),new T.Vector3(side,y,z),new T.Vector3(terminal.x,y,z),new T.Vector3(terminal.x,y,terminal.z+.035),terminal];}const x=Math.abs(terminal.x+1.16)<Math.abs(terminal.x-.15)?-1.16:.15;return [new T.Vector3(x,1.12,z),new T.Vector3(x,terminal.y,z),new T.Vector3(x,terminal.y,terminal.z+.035),terminal];};
- const isDoor=id=>/^(H|STOP|START)/.test(id);if(!isDoor(a)&&!isDoor(b)&&!a.startsWith('X')&&!b.startsWith('X')){const xA=Math.abs(aa.x+1.16)<Math.abs(aa.x-.15)?-1.16:.15,xB=Math.abs(bb.x+1.16)<Math.abs(bb.x-.15)?-1.16:.15;if(xA===xB)return [aa,new T.Vector3(xA,aa.y,aa.z+.035),new T.Vector3(xA,aa.y,z),new T.Vector3(xB,bb.y,z),new T.Vector3(xB,bb.y,bb.z+.035),bb];}const left=chain(a).reverse(),right=chain(b);return [...left,...right].filter((p,j,arr)=>!j||p.distanceTo(arr[j-1])>.004);}
- redrawWires(){if(!this.state)return;disposeGroup(this.wireRoot);this.scene.updateMatrixWorld(true);const wires=this.state.wires;wires.forEach((w,i)=>{const a=this.terminals[w[0]],b=this.terminals[w[1]];if(!a||!b)return;const m=line(this.wireRoot,this.resolveCablePath(w[0],w[1],i,this.state.wireMeta?.[window.PanelModel.key(w[0],w[1])]?.path),w[2],.0045);m.userData.action={kind:'wirePath',index:i};});
- // Pre-mounted flexible guide and bonding lead follow the door hinge instead of stretching across it.
- const end=this.door.localToWorld(new T.Vector3(-.06,-.62,-.10));const loop=[new T.Vector3(.15,1.12,.035),new T.Vector3(.15,1.06,.035),new T.Vector3(.20,.98,.035+Math.sin(this.doorAngle/2)*.20),end];line(this.wireRoot,loop,'#38494f',.024);const pe=loop.map(p=>p.clone().add(new T.Vector3(-.027,-.015,0)));line(this.wireRoot,pe,'#6d9c36',.006);line(this.wireRoot,pe.map(p=>p.clone().add(new T.Vector3(.003,.002,0))),'#e6cb47',.002);
- if(this.state.pending){const w=this.state.pending;if(w.state.routed&&this.terminals[w.a]&&this.terminals[w.b]){const preview=line(this.wireRoot,this.resolveCablePath(w.a,w.b,wires.length,w.path),w.color,.004);preview.material=preview.material.clone();preview.material.transparent=true;preview.material.opacity=.35;preview.userData.labelMaterial=true;}for(const [end,x]of [['A',-.6],['B',.6]])if(w.state['insert'+end]){const t=this.terminals[end==='A'?w.a:w.b];if(t){const pt=t.getWorldPosition(new T.Vector3());const collar=cyl(this.wireRoot,pt.x,pt.y-.020,pt.z+.025,.008,.03,w.color,'z');}}}}
+  routePoints(a, b, i = 0) {
+    const aa = this.terminals[a].getWorldPosition(new T.Vector3()),
+      bb = this.terminals[b].getWorldPosition(new T.Vector3());
+    const z = 0.025 + (i % 6) * 0.003;
+    const doorPoint = (x, y, d = -0.1) => this.door.localToWorld(new T.Vector3(x, y, d));
+    const chain = id => {
+      const terminal = this.terminals[id].getWorldPosition(new T.Vector3());
+      if (/^(H|STOP|START)/.test(id)) {
+        const local = this.door.worldToLocal(terminal.clone());
+        return [
+          new T.Vector3(0.15, 1.12, z),
+          new T.Vector3(0.15, 1.06, 0.035),
+          new T.Vector3(0.2, 0.98, 0.035 + Math.sin(this.doorAngle / 2) * 0.2),
+          doorPoint(-0.06, -0.62),
+          doorPoint(-0.12, -0.68),
+          doorPoint(-0.12, local.y),
+          doorPoint(local.x, local.y),
+          terminal,
+        ];
+      }
+      if (id.startsWith('X')) {
+        const side = Math.abs(terminal.x + 1.16) < Math.abs(terminal.x - 0.15) ? -1.16 : 0.15,
+          y = Number(id.split('_')[1]) < 3 ? 1.12 : 0.83;
+        return [
+          new T.Vector3(side, 1.12, z),
+          new T.Vector3(side, y, z),
+          new T.Vector3(terminal.x, y, z),
+          new T.Vector3(terminal.x, y, terminal.z + 0.035),
+          terminal,
+        ];
+      }
+      const x = Math.abs(terminal.x + 1.16) < Math.abs(terminal.x - 0.15) ? -1.16 : 0.15;
+      return [
+        new T.Vector3(x, 1.12, z),
+        new T.Vector3(x, terminal.y, z),
+        new T.Vector3(x, terminal.y, terminal.z + 0.035),
+        terminal,
+      ];
+    };
+    const isDoor = id => /^(H|STOP|START)/.test(id);
+    if (!isDoor(a) && !isDoor(b) && !a.startsWith('X') && !b.startsWith('X')) {
+      const xA = Math.abs(aa.x + 1.16) < Math.abs(aa.x - 0.15) ? -1.16 : 0.15,
+        xB = Math.abs(bb.x + 1.16) < Math.abs(bb.x - 0.15) ? -1.16 : 0.15;
+      if (xA === xB)
+        return [
+          aa,
+          new T.Vector3(xA, aa.y, aa.z + 0.035),
+          new T.Vector3(xA, aa.y, z),
+          new T.Vector3(xB, bb.y, z),
+          new T.Vector3(xB, bb.y, bb.z + 0.035),
+          bb,
+        ];
+    }
+    const left = chain(a).reverse(),
+      right = chain(b);
+    return [...left, ...right].filter((p, j, arr) => !j || p.distanceTo(arr[j - 1]) > 0.004);
+  }
+  redrawWires() {
+    if (!this.state) return;
+    disposeGroup(this.wireRoot);
+    this.scene.updateMatrixWorld(true);
+    const wires = this.state.wires;
+    wires.forEach((w, i) => {
+      const a = this.terminals[w[0]],
+        b = this.terminals[w[1]];
+      if (!a || !b) return;
+      const m = line(
+        this.wireRoot,
+        this.resolveCablePath(w[0], w[1], i, this.state.wireMeta?.[window.PanelModel.key(w[0], w[1])]?.path),
+        w[2],
+        0.0045,
+      );
+      m.userData.action = { kind: 'wirePath', index: i };
+    });
+    // Pre-mounted flexible guide and bonding lead follow the door hinge instead of stretching across it.
+    const end = this.door.localToWorld(new T.Vector3(-0.06, -0.62, -0.1));
+    const loop = [
+      new T.Vector3(0.15, 1.12, 0.035),
+      new T.Vector3(0.15, 1.06, 0.035),
+      new T.Vector3(0.2, 0.98, 0.035 + Math.sin(this.doorAngle / 2) * 0.2),
+      end,
+    ];
+    line(this.wireRoot, loop, '#38494f', 0.024);
+    const pe = loop.map(p => p.clone().add(new T.Vector3(-0.027, -0.015, 0)));
+    line(this.wireRoot, pe, '#6d9c36', 0.006);
+    line(
+      this.wireRoot,
+      pe.map(p => p.clone().add(new T.Vector3(0.003, 0.002, 0))),
+      '#e6cb47',
+      0.002,
+    );
+    if (this.state.pending) {
+      const w = this.state.pending;
+      if (w.state.routed && this.terminals[w.a] && this.terminals[w.b]) {
+        const preview = line(
+          this.wireRoot,
+          this.resolveCablePath(w.a, w.b, wires.length, w.path),
+          w.color,
+          0.004,
+        );
+        preview.material = preview.material.clone();
+        preview.material.transparent = true;
+        preview.material.opacity = 0.35;
+        preview.userData.labelMaterial = true;
+      }
+      for (const [end, x] of [
+        ['A', -0.6],
+        ['B', 0.6],
+      ])
+        if (w.state['insert' + end]) {
+          const t = this.terminals[end === 'A' ? w.a : w.b];
+          if (t) {
+            const pt = t.getWorldPosition(new T.Vector3());
+            const collar = cyl(this.wireRoot, pt.x, pt.y - 0.02, pt.z + 0.025, 0.008, 0.03, w.color, 'z');
+          }
+        }
+    }
+  }
 
- updateLights(){const r=this.state.result||{};[r.h1,r.h2,r.h3].forEach((on,i)=>{this.lampMeshes[i].material.emissive.set(['#b9e7d1','#32be77','#e6ad35'][i]);this.lampMeshes[i].material.emissiveIntensity=on?1.3:0;});}
- setTool(tool){if(this.toolId===tool)return;disposeGroup(this.ghost);this.toolId=tool;this.ghost.visible=false;if(tool==='hand'||tool==='wire'||!tool)return;const g=this.ghost;if(tool==='driver'){cyl(g,0,.13,0,.023,.14,'#ac4036','y',.05);cyl(g,0,.015,0,.005,.13,'#adbeca','y',.85);box(g,0,-.06,0,.013,.02,.004,'#9eafbb',.8);}else{box(g,-.024,.13,0,.022,.12,.022,tool==='stripper'?'#287d8b':'#a83d36');box(g,.024,.13,0,.022,.12,.022,tool==='stripper'?'#287d8b':'#a83d36');box(g,0,.045,0,.07,.055,.025,'#a8bbc7',.7);cyl(g,0,.065,.018,.012,.012,'#647e90');}if(tool==='driver')for(const child of g.children)child.position.y+=.07;g.rotation.x=Math.PI/2;}
- cableNetwork(a,b,i=0){const p=this.routePoints(a,b,i).map(v=>v.toArray()),edges=p.slice(1).map((point,j)=>({id:'route-'+j,a:p[j],b:point,destination:j===p.length-2,duct:p[j][2]<.08&&point[2]<.08}));const z=.025+(i%6)*.003;for(const [name,x]of [['L',-1.16],['R',.15]]){const ys=[.83,1.12,2.39,...p.filter(q=>Math.abs(q[0]-x)<.001&&q[2]<.08).map(q=>q[1])].sort((a,b)=>a-b);for(let j=1;j<ys.length;j++)if(ys[j]-ys[j-1]>.001)edges.push({id:'vertical-'+name+'-'+j,a:[x,ys[j-1],z],b:[x,ys[j],z],duct:true});}for(const y of [.83,1.12,2.39])edges.push({id:'cross-'+y,a:[-1.16,y,z],b:[.15,y,z],duct:true});return edges;}
- resolveCablePath(a,b,i,path){if(!path?.length)return this.routePoints(a,b,i);const edges=this.cableNetwork(a,b,i),points=path.map(sample=>{const edge=edges.find(e=>e.id===sample.edge);return edge?new T.Vector3(...edge.a).lerp(new T.Vector3(...edge.b),sample.t):null;}).filter(Boolean);return points.length>1?points:this.routePoints(a,b,i);}
- syncTrace(){const w=this.state.pending,needed=w&&!w.state.routed&&!this.state.power;if(!needed){this.traceSession=null;disposeGroup(this.traceRoot);this.traceBadge.hidden=true;return;}const key=w.a+'|'+w.b+'|'+w.code;if(this.traceSession?.key===key)return;this.traceSession={key,a:w.a,b:w.b,index:this.state.wires.length,tracker:new CableTrace()};if(w.routeDraft){Object.assign(this.traceSession.tracker,{path:w.routeDraft.path,started:true,usedDuct:!!w.routeDraft.usedDuct});}this.drawTrace();}
- traceEdges(){const t=this.traceSession;return this.cableNetwork(t.a,t.b,t.index);}
- projectTrace(point){const p=new T.Vector3(...point).project(this.camera),r=this.renderer.domElement.getBoundingClientRect();return p.z> -1&&p.z<1?[r.left+(p.x+1)*r.width/2,r.top+(1-p.y)*r.height/2]:null;}
- drawTrace(){disposeGroup(this.traceRoot);const t=this.traceSession;if(!t)return;const edges=this.traceEdges(),w=this.state.pending;if(this.traceHint){const reference=this.routePoints(t.a,t.b,t.index);const guide=line(this.traceRoot,reference,'#dfbc54',.009);guide.material=new T.MeshBasicMaterial({color:'#dfbc54',transparent:true,opacity:.6,depthTest:false});guide.userData.affordance=true;guide.renderOrder=50;}else{for(const edge of edges.filter(e=>e.duct&&e.id.startsWith('cross')||e.duct&&e.id.startsWith('vertical'))){const g=line(this.traceRoot,[edge.a,edge.b],'#64c6cc',.007);g.material=new T.MeshBasicMaterial({color:'#64c6cc',transparent:true,opacity:.22,depthTest:false});g.userData.affordance=true;g.renderOrder=45;}}
- const points=t.tracker.path.map(sample=>t.tracker.position(edges,sample)).filter(Boolean);if(points.length>1){const cable=line(this.traceRoot,points,w.color,.006);cable.renderOrder=60;}
- const head=t.tracker.head(edges),tip=cyl(this.traceRoot,...head,.017,.025,'#e3c260','z');tip.material=new T.MeshBasicMaterial({color:'#f5d36f',depthTest:false});tip.userData.affordance=true;tip.renderOrder=80;this.updateTraceBadge();this.dirty=true;}
- updateTraceBadge(){if(!this.traceSession){this.traceBadge.hidden=true;return;}const p=this.projectTrace(this.traceSession.tracker.head(this.traceEdges())),r=this.el.getBoundingClientRect();this.traceBadge.hidden=!p;if(p){this.traceBadge.style.left=p[0]-r.left+'px';this.traceBadge.style.top=p[1]-r.top+'px';this.traceBadge.textContent=this.traceSession.tracker.started?'Retome aqui':'Inicie na origem';}}
- fitCableRoute(){if(this.vr?.active)return;const w=this.state.pending;if(!w)return;this.setDoor(true);const points=this.routePoints(w.a,w.b,this.state.wires.length),box3=new T.Box3().setFromPoints(points);const center=box3.getCenter(new T.Vector3()),size=box3.getSize(new T.Vector3());this.controls.target.copy(center);const height=Math.max(size.y+.55,(size.x+.6)/Math.max(.4,this.camera.aspect)),distance=height/(2*Math.tan(this.camera.fov*Math.PI/360))*1.4;this.camera.position.copy(center).add(new T.Vector3(.3,.3,Math.max(1.5,distance)));this.controls.update();this.dirty=true;}
- bindTrace(){const c=this.renderer.domElement;let gesture=null;
- const pause=()=>{if(!gesture)return;gesture=null;this.controls.enabled=true;if(this.traceSession){this.traceBadge.classList.remove('off-path');this.onAction({kind:'tracePause',path:this.traceSession.tracker.path.map(p=>({...p})),usedDuct:this.traceSession.tracker.usedDuct});this.onStatus('Percurso pausado. Ajuste a câmera e retome na ponta do cabo.');this.drawTrace();}};
- c.addEventListener('pointerdown',e=>{const t=this.traceSession;if(!t||e.button!==0)return;if(gesture){pause();return;}const head=this.projectTrace(t.tracker.head(this.traceEdges()));if(!head||Math.hypot(e.clientX-head[0],e.clientY-head[1])>(e.pointerType==='touch'?46:32))return;e.preventDefault();e.stopImmediatePropagation();this.controls.enabled=false;c.setPointerCapture(e.pointerId);gesture={id:e.pointerId,x:e.clientX,y:e.clientY,touch:e.pointerType==='touch'};this.traceBadge.textContent='Conduza pela canaleta';},true);
- c.addEventListener('pointermove',e=>{if(!gesture||e.pointerId!==gesture.id||!this.traceSession)return;e.preventDefault();e.stopImmediatePropagation();const t=this.traceSession,edges=this.traceEdges(),steps=Math.ceil(Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)/5)||1;let result=null;for(let n=1;n<=steps;n++){const x=gesture.x+(e.clientX-gesture.x)*n/steps,y=gesture.y+(e.clientY-gesture.y)*n/steps;result=t.tracker.advance([x,y],edges,p=>this.projectTrace(p),gesture.touch?34:24);if(result.complete)break;}gesture.x=e.clientX;gesture.y=e.clientY;this.traceBadge.classList.toggle('off-path',!result?.accepted);this.drawTrace();if(result?.complete){gesture=null;this.controls.enabled=true;const path=t.tracker.path.map(p=>({...p}));this.traceSession=null;this.onAction({kind:'traceComplete',path});}},true);
- c.addEventListener('pointerup',e=>{if(!gesture||e.pointerId!==gesture.id)return;e.preventDefault();e.stopImmediatePropagation();pause();},true);c.addEventListener('pointercancel',pause,true);window.addEventListener('blur',pause);document.addEventListener('keydown',e=>{if(e.key==='Escape')pause();});}
+  updateLights() {
+    const r = this.state.result || {};
+    [r.h1, r.h2, r.h3].forEach((on, i) => {
+      this.lampMeshes[i].material.emissive.set(['#b9e7d1', '#32be77', '#e6ad35'][i]);
+      this.lampMeshes[i].material.emissiveIntensity = on ? 1.3 : 0;
+    });
+  }
+  setTool(tool) {
+    if (this.toolId === tool) return;
+    disposeGroup(this.ghost);
+    this.toolId = tool;
+    this.ghost.visible = false;
+    if (tool === 'hand' || tool === 'wire' || !tool) return;
+    const g = this.ghost;
+    if (tool === 'driver') {
+      cyl(g, 0, 0.13, 0, 0.023, 0.14, '#ac4036', 'y', 0.05);
+      cyl(g, 0, 0.015, 0, 0.005, 0.13, '#adbeca', 'y', 0.85);
+      box(g, 0, -0.06, 0, 0.013, 0.02, 0.004, '#9eafbb', 0.8);
+    } else {
+      box(g, -0.024, 0.13, 0, 0.022, 0.12, 0.022, tool === 'stripper' ? '#287d8b' : '#a83d36');
+      box(g, 0.024, 0.13, 0, 0.022, 0.12, 0.022, tool === 'stripper' ? '#287d8b' : '#a83d36');
+      box(g, 0, 0.045, 0, 0.07, 0.055, 0.025, '#a8bbc7', 0.7);
+      cyl(g, 0, 0.065, 0.018, 0.012, 0.012, '#647e90');
+    }
+    if (tool === 'driver') for (const child of g.children) child.position.y += 0.07;
+    g.rotation.x = Math.PI / 2;
+  }
+  cableNetwork(a, b, i = 0) {
+    const p = this.routePoints(a, b, i).map(v => v.toArray()),
+      edges = p.slice(1).map((point, j) => ({
+        id: 'route-' + j,
+        a: p[j],
+        b: point,
+        destination: j === p.length - 2,
+        duct: p[j][2] < 0.08 && point[2] < 0.08,
+      }));
+    const z = 0.025 + (i % 6) * 0.003;
+    for (const [name, x] of [
+      ['L', -1.16],
+      ['R', 0.15],
+    ]) {
+      const ys = [
+        0.83,
+        1.12,
+        2.39,
+        ...p.filter(q => Math.abs(q[0] - x) < 0.001 && q[2] < 0.08).map(q => q[1]),
+      ].sort((a, b) => a - b);
+      for (let j = 1; j < ys.length; j++)
+        if (ys[j] - ys[j - 1] > 0.001)
+          edges.push({
+            id: 'vertical-' + name + '-' + j,
+            a: [x, ys[j - 1], z],
+            b: [x, ys[j], z],
+            duct: true,
+          });
+    }
+    for (const y of [0.83, 1.12, 2.39])
+      edges.push({ id: 'cross-' + y, a: [-1.16, y, z], b: [0.15, y, z], duct: true });
+    return edges;
+  }
+  resolveCablePath(a, b, i, path) {
+    if (!path?.length) return this.routePoints(a, b, i);
+    const edges = this.cableNetwork(a, b, i),
+      points = path
+        .map(sample => {
+          const edge = edges.find(e => e.id === sample.edge);
+          return edge ? new T.Vector3(...edge.a).lerp(new T.Vector3(...edge.b), sample.t) : null;
+        })
+        .filter(Boolean);
+    return points.length > 1 ? points : this.routePoints(a, b, i);
+  }
+  syncTrace() {
+    const w = this.state.pending,
+      needed = w && !w.state.routed && !this.state.power;
+    if (!needed) {
+      this.traceSession = null;
+      disposeGroup(this.traceRoot);
+      this.traceBadge.hidden = true;
+      return;
+    }
+    const key = w.a + '|' + w.b + '|' + w.code;
+    if (this.traceSession?.key === key) return;
+    this.traceSession = { key, a: w.a, b: w.b, index: this.state.wires.length, tracker: new CableTrace() };
+    if (w.routeDraft) {
+      Object.assign(this.traceSession.tracker, {
+        path: w.routeDraft.path,
+        started: true,
+        usedDuct: !!w.routeDraft.usedDuct,
+      });
+    }
+    this.drawTrace();
+  }
+  traceEdges() {
+    const t = this.traceSession;
+    return this.cableNetwork(t.a, t.b, t.index);
+  }
+  projectTrace(point) {
+    const p = new T.Vector3(...point).project(this.camera),
+      r = this.renderer.domElement.getBoundingClientRect();
+    return p.z > -1 && p.z < 1
+      ? [r.left + ((p.x + 1) * r.width) / 2, r.top + ((1 - p.y) * r.height) / 2]
+      : null;
+  }
+  drawTrace() {
+    disposeGroup(this.traceRoot);
+    const t = this.traceSession;
+    if (!t) return;
+    const edges = this.traceEdges(),
+      w = this.state.pending;
+    if (this.traceHint) {
+      const reference = this.routePoints(t.a, t.b, t.index);
+      const guide = line(this.traceRoot, reference, '#dfbc54', 0.009);
+      guide.material = new T.MeshBasicMaterial({
+        color: '#dfbc54',
+        transparent: true,
+        opacity: 0.6,
+        depthTest: false,
+      });
+      guide.userData.affordance = true;
+      guide.renderOrder = 50;
+    } else {
+      for (const edge of edges.filter(
+        e => (e.duct && e.id.startsWith('cross')) || (e.duct && e.id.startsWith('vertical')),
+      )) {
+        const g = line(this.traceRoot, [edge.a, edge.b], '#64c6cc', 0.007);
+        g.material = new T.MeshBasicMaterial({
+          color: '#64c6cc',
+          transparent: true,
+          opacity: 0.22,
+          depthTest: false,
+        });
+        g.userData.affordance = true;
+        g.renderOrder = 45;
+      }
+    }
+    const points = t.tracker.path.map(sample => t.tracker.position(edges, sample)).filter(Boolean);
+    if (points.length > 1) {
+      const cable = line(this.traceRoot, points, w.color, 0.006);
+      cable.renderOrder = 60;
+    }
+    const head = t.tracker.head(edges),
+      tip = cyl(this.traceRoot, ...head, 0.017, 0.025, '#e3c260', 'z');
+    tip.material = new T.MeshBasicMaterial({ color: '#f5d36f', depthTest: false });
+    tip.userData.affordance = true;
+    tip.renderOrder = 80;
+    this.updateTraceBadge();
+    this.dirty = true;
+  }
+  updateTraceBadge() {
+    if (!this.traceSession) {
+      this.traceBadge.hidden = true;
+      return;
+    }
+    const p = this.projectTrace(this.traceSession.tracker.head(this.traceEdges())),
+      r = this.el.getBoundingClientRect();
+    this.traceBadge.hidden = !p;
+    if (p) {
+      this.traceBadge.style.left = p[0] - r.left + 'px';
+      this.traceBadge.style.top = p[1] - r.top + 'px';
+      this.traceBadge.textContent = this.traceSession.tracker.started ? 'Retome aqui' : 'Inicie na origem';
+    }
+  }
+  fitCableRoute() {
+    if (this.vr?.active) return;
+    const w = this.state.pending;
+    if (!w) return;
+    this.setDoor(true);
+    const points = this.routePoints(w.a, w.b, this.state.wires.length),
+      box3 = new T.Box3().setFromPoints(points);
+    const center = box3.getCenter(new T.Vector3()),
+      size = box3.getSize(new T.Vector3());
+    this.controls.target.copy(center);
+    const height = Math.max(size.y + 0.55, (size.x + 0.6) / Math.max(0.4, this.camera.aspect)),
+      distance = (height / (2 * Math.tan((this.camera.fov * Math.PI) / 360))) * 1.4;
+    this.camera.position.copy(center).add(new T.Vector3(0.3, 0.3, Math.max(1.5, distance)));
+    this.controls.update();
+    this.dirty = true;
+  }
+  bindTrace() {
+    const c = this.renderer.domElement;
+    let gesture = null;
+    const pause = () => {
+      if (!gesture) return;
+      gesture = null;
+      this.controls.enabled = true;
+      if (this.traceSession) {
+        this.traceBadge.classList.remove('off-path');
+        this.onAction({
+          kind: 'tracePause',
+          path: this.traceSession.tracker.path.map(p => ({ ...p })),
+          usedDuct: this.traceSession.tracker.usedDuct,
+        });
+        this.onStatus('Percurso pausado. Ajuste a câmera e retome na ponta do cabo.');
+        this.drawTrace();
+      }
+    };
+    c.addEventListener(
+      'pointerdown',
+      e => {
+        const t = this.traceSession;
+        if (!t || e.button !== 0) return;
+        if (gesture) {
+          pause();
+          return;
+        }
+        const head = this.projectTrace(t.tracker.head(this.traceEdges()));
+        if (
+          !head ||
+          Math.hypot(e.clientX - head[0], e.clientY - head[1]) > (e.pointerType === 'touch' ? 46 : 32)
+        )
+          return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        this.controls.enabled = false;
+        c.setPointerCapture(e.pointerId);
+        gesture = { id: e.pointerId, x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch' };
+        this.traceBadge.textContent = 'Conduza pela canaleta';
+      },
+      true,
+    );
+    c.addEventListener(
+      'pointermove',
+      e => {
+        if (!gesture || e.pointerId !== gesture.id || !this.traceSession) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const t = this.traceSession,
+          edges = this.traceEdges(),
+          steps = Math.ceil(Math.hypot(e.clientX - gesture.x, e.clientY - gesture.y) / 5) || 1;
+        let result = null;
+        for (let n = 1; n <= steps; n++) {
+          const x = gesture.x + ((e.clientX - gesture.x) * n) / steps,
+            y = gesture.y + ((e.clientY - gesture.y) * n) / steps;
+          result = t.tracker.advance([x, y], edges, p => this.projectTrace(p), gesture.touch ? 34 : 24);
+          if (result.complete) break;
+        }
+        gesture.x = e.clientX;
+        gesture.y = e.clientY;
+        this.traceBadge.classList.toggle('off-path', !result?.accepted);
+        this.drawTrace();
+        if (result?.complete) {
+          gesture = null;
+          this.controls.enabled = true;
+          const path = t.tracker.path.map(p => ({ ...p }));
+          this.traceSession = null;
+          this.onAction({ kind: 'traceComplete', path });
+        }
+      },
+      true,
+    );
+    c.addEventListener(
+      'pointerup',
+      e => {
+        if (!gesture || e.pointerId !== gesture.id) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        pause();
+      },
+      true,
+    );
+    c.addEventListener('pointercancel', pause, true);
+    window.addEventListener('blur', pause);
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') pause();
+    });
+  }
 
- beginPartDrag(item){this.endPartDrag();this.dragItem=item;this.dragPlane=new T.Plane();const direction=this.camera.getWorldDirection(new T.Vector3());const origin=this.controls.target.clone().addScaledVector(direction,-.55);this.dragPlane.setFromNormalAndCoplanarPoint(direction,origin);const terminals=this.terminals,hosts=this.hosts;this.terminals={};this.hosts={};try{if(item.startsWith('body:')){const id=item.slice(5);this.component(this.dragRoot,id,new T.Vector3(),{body:true});if(['S0','S1'].includes(id))this.buttonFront(id,{body:true},this.dragRoot,0,0);}else if(item==='flange')this.flangeModel(this.dragRoot,'S0',{});else if(['NA','NF'].includes(item))this.blockModel(this.dragRoot,item==='NF'?'S0':'S1',{block:item});else if(item.startsWith('label:')){box(this.dragRoot,0,0,0,.16,.038,.003,'#e4ebee');label(this.dragRoot,item.slice(6),0,0,.002,.16,.038);}else if(item==='ferrule'){cyl(this.dragRoot,0,0,0,.009,.07,'#aebfca','y',.8);cyl(this.dragRoot,0,-.04,0,.015,.025,'#9cd4df','y');}}finally{this.terminals=terminals;this.hosts=hosts;}this.dragRoot.traverse(o=>{delete o.userData.action;delete o.userData.driverSeat;});this.dragRoot.visible=true;this.controls.enabled=false;this.dirty=true;}
- movePartDrag(e,action=null){if(!this.dragItem)return;const r=this.renderer.domElement.getBoundingClientRect();this.pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);this.ray.setFromCamera(this.pointer,this.camera);const point=new T.Vector3();if(!this.ray.ray.intersectPlane(this.dragPlane,point))return;this.dragRoot.position.copy(point);this.dragRoot.quaternion.copy(this.camera.quaternion);if(action){let target=null;this.scene.traverse(o=>{const a=o.userData.action;if(!target&&a&&Object.entries(action).every(([k,v])=>a[k]===v))target=o;});if(target){target.getWorldPosition(point);this.dragRoot.position.copy(point);this.dragRoot.quaternion.copy(target.getWorldQuaternion(new T.Quaternion()));const normal=new T.Vector3(0,0,1).applyQuaternion(this.dragRoot.quaternion);this.dragRoot.position.addScaledVector(normal,this.dragItem.startsWith('body:')?.05:.008);}}this.dirty=true;}
- endPartDrag(){if(!this.dragRoot)return;disposeGroup(this.dragRoot);this.dragRoot.position.set(0,0,0);this.dragRoot.quaternion.identity();this.dragRoot.visible=false;this.dragItem=null;this.controls.enabled=true;this.dirty=true;}
+  beginPartDrag(item) {
+    this.endPartDrag();
+    this.dragItem = item;
+    this.dragPlane = new T.Plane();
+    const direction = this.camera.getWorldDirection(new T.Vector3());
+    const origin = this.controls.target.clone().addScaledVector(direction, -0.55);
+    this.dragPlane.setFromNormalAndCoplanarPoint(direction, origin);
+    const terminals = this.terminals,
+      hosts = this.hosts;
+    this.terminals = {};
+    this.hosts = {};
+    try {
+      if (item.startsWith('body:')) {
+        const id = item.slice(5);
+        this.component(this.dragRoot, id, new T.Vector3(), { body: true });
+        if (['S0', 'S1'].includes(id)) this.buttonFront(id, { body: true }, this.dragRoot, 0, 0);
+      } else if (item === 'flange') this.flangeModel(this.dragRoot, 'S0', {});
+      else if (['NA', 'NF'].includes(item))
+        this.blockModel(this.dragRoot, item === 'NF' ? 'S0' : 'S1', { block: item });
+      else if (item.startsWith('label:')) {
+        box(this.dragRoot, 0, 0, 0, 0.16, 0.038, 0.003, '#e4ebee');
+        label(this.dragRoot, item.slice(6), 0, 0, 0.002, 0.16, 0.038);
+      } else if (item === 'ferrule') {
+        cyl(this.dragRoot, 0, 0, 0, 0.009, 0.07, '#aebfca', 'y', 0.8);
+        cyl(this.dragRoot, 0, -0.04, 0, 0.015, 0.025, '#9cd4df', 'y');
+      }
+    } finally {
+      this.terminals = terminals;
+      this.hosts = hosts;
+    }
+    this.dragRoot.traverse(o => {
+      delete o.userData.action;
+      delete o.userData.driverSeat;
+    });
+    this.dragRoot.visible = true;
+    this.controls.enabled = false;
+    this.dirty = true;
+  }
+  movePartDrag(e, action = null) {
+    if (!this.dragItem) return;
+    const r = this.renderer.domElement.getBoundingClientRect();
+    this.pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, (-(e.clientY - r.top) / r.height) * 2 + 1);
+    this.ray.setFromCamera(this.pointer, this.camera);
+    const point = new T.Vector3();
+    if (!this.ray.ray.intersectPlane(this.dragPlane, point)) return;
+    this.dragRoot.position.copy(point);
+    this.dragRoot.quaternion.copy(this.camera.quaternion);
+    if (action) {
+      let target = null;
+      this.scene.traverse(o => {
+        const a = o.userData.action;
+        if (!target && a && Object.entries(action).every(([k, v]) => a[k] === v)) target = o;
+      });
+      if (target) {
+        target.getWorldPosition(point);
+        this.dragRoot.position.copy(point);
+        this.dragRoot.quaternion.copy(target.getWorldQuaternion(new T.Quaternion()));
+        const normal = new T.Vector3(0, 0, 1).applyQuaternion(this.dragRoot.quaternion);
+        this.dragRoot.position.addScaledVector(normal, this.dragItem.startsWith('body:') ? 0.05 : 0.008);
+      }
+    }
+    this.dirty = true;
+  }
+  endPartDrag() {
+    if (!this.dragRoot) return;
+    disposeGroup(this.dragRoot);
+    this.dragRoot.position.set(0, 0, 0);
+    this.dragRoot.quaternion.identity();
+    this.dragRoot.visible = false;
+    this.dragItem = null;
+    this.controls.enabled = true;
+    this.dirty = true;
+  }
 
- visibleObject(o){for(let p=o;p;p=p.parent)if(!p.visible||p===this.ghost||p===this.dragRoot||p===this.traceRoot)return false;return true;}
- driverHit(e){if(this.toolId!=='driver')return null;const r=this.renderer.domElement.getBoundingClientRect();this.scene.updateMatrixWorld(true);this.camera.updateMatrixWorld(true);let best=null;this.scene.traverse(o=>{if(!o.userData.driverSeat||!this.visibleObject(o))return;const action=o.userData.action;if(!this.onHold(action))return;const point=o.getWorldPosition(new T.Vector3()),normal=new T.Vector3(0,0,1).applyQuaternion(o.parent.getWorldQuaternion(new T.Quaternion()));if(normal.dot(this.camera.position.clone().sub(point))<=0)return;const p=point.clone().project(this.camera);if(p.z< -1||p.z>1)return;const d=Math.hypot(e.clientX-r.left-(p.x+1)*r.width/2,e.clientY-r.top-(1-p.y)*r.height/2);if(d>24||(best&&d>=best.distance))return;
- const direction=point.clone().sub(this.camera.position).normalize(),test=new T.Raycaster(this.camera.position,direction);const hit=test.intersectObjects(this.scene.children.filter(c=>c!==this.ghost),true).find(h=>h.object.isMesh&&this.visibleObject(h.object));if(hit&&hit.distance<point.distanceTo(this.camera.position)-.035)return;best={action,point,normal,object:o,distance:d};});return best;}
- pick(e){if(/^tip[AB]$/.test(this.state?.held||'')&&this.state.pending&&this.doorAngle>.3){const id=this.state.held==='tipA'?this.state.pending.a:this.state.pending.b,target=this.terminals[id];if(target&&this.visibleObject(target)){this.camera.updateMatrixWorld(true);this.scene.updateMatrixWorld(true);const point=target.getWorldPosition(new T.Vector3()),p=point.clone().project(this.camera),r=this.renderer.domElement.getBoundingClientRect();if(p.z> -1&&p.z<1&&Math.hypot(e.clientX-r.left-(p.x+1)*r.width/2,e.clientY-r.top-(1-p.y)*r.height/2)<22)return {action:{kind:'terminal',id},point,object:target};}}const near=this.driverHit(e);if(near)return near;const r=this.renderer.domElement.getBoundingClientRect();this.pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);this.camera.updateMatrixWorld(true);this.scene.updateMatrixWorld(true);this.ray.setFromCamera(this.pointer,this.camera);const hits=this.ray.intersectObjects(this.scene.children.filter(o=>o!==this.ghost),true);for(const h of hits){if(!h.object.isMesh||!this.visibleObject(h.object))continue;let o=h.object;while(o&&!o.userData.action)o=o.parent;if(o?.userData.action)return {action:o.userData.action,point:h.point,object:o};return null;}return null;}
- placeDriver(h){const normal=h.normal||new T.Vector3(0,0,1).applyQuaternion(h.object.parent.getWorldQuaternion(new T.Quaternion()));this.toolQuaternion=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),normal);this.ghost.quaternion.copy(this.toolQuaternion);this.ghost.position.copy(h.point).addScaledVector(normal,.008);this.ghost.visible=true;this.dirty=true;}
- workFeedback(point,text,progress){const r=point.clone().project(this.camera);this.tightenMarker.hidden=false;this.tightenMarker.style.left=(r.x+1)*this.el.clientWidth/2+'px';this.tightenMarker.style.top=(1-r.y)*this.el.clientHeight/2+'px';this.tightenMarker.style.setProperty('--turn',Math.round(progress*360)+'deg');this.tightenMarker.querySelector('b').textContent=text;}
- bind(){const c=this.renderer.domElement;let down=null,hold=null,feedbackTimer=null;
- const stop=(cancelled=false)=>{if(hold){clearTimeout(hold);hold=null;if(cancelled)this.onStatus('Aperto interrompido. Mantenha pressionado o parafuso até completar.');}this.controls.enabled=true;this.animatingTool=null;this.ghost.visible=false;this.tightenMarker.hidden=true;this.dirty=true;};
- c.addEventListener('pointerdown',e=>{if(e.button!==0)return;if(down&&e.pointerId!==down.id){down=null;stop(true);return;}const h=this.pick(e);down={x:e.clientX,y:e.clientY,h,id:e.pointerId};if(h&&this.onHold(h.action)){e.preventDefault();e.stopImmediatePropagation();clearTimeout(feedbackTimer);this.controls.enabled=false;c.setPointerCapture(e.pointerId);this.placeDriver(h);this.workPoint=h.point.clone();this.animatingTool=performance.now();this.workFeedback(this.workPoint,'Apertando · mantenha pressionado',0);this.onStatus('Chave encaixada. Mantenha pressionado para apertar.');hold=setTimeout(()=>{hold=null;down=null;this.animatingTool=null;this.ghost.visible=false;this.onAction(h.action,true);this.controls.enabled=true;this.workFeedback(this.workPoint,'Aperto concluído',1);feedbackTimer=setTimeout(()=>{this.tightenMarker.hidden=true;this.dirty=true;},1000);},850);}},true);
- c.addEventListener('pointerup',e=>{if(!down)return;const d=down;down=null;const wasHolding=!!hold;stop(wasHolding);if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<12&&!wasHolding)this.onAction(d.h?.action,false);});
- c.addEventListener('pointercancel',()=>{down=null;stop(true);});c.addEventListener('lostpointercapture',()=>{if(hold){down=null;stop(true);}});window.addEventListener('pointerup',()=>{if(hold){down=null;stop(true);}});window.addEventListener('blur',()=>{down=null;stop(true);});
- c.addEventListener('pointermove',e=>{if(hold){if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>34){down=null;stop(true);}return;}if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>10)down=null;const h=this.pick(e);this.ghost.visible=false;if(h&&this.toolId==='driver'&&this.onHold(h.action))this.placeDriver(h);else if(h&&this.toolId!=='hand'&&this.toolId!=='wire'&&this.toolId!=='driver'){this.ghost.position.copy(h.point).add(new T.Vector3(0,0,.08));this.ghost.visible=true;}this.dirty=true;const tip=document.getElementById('tooltip');if(h){tip.textContent=this.actionName(h.action)+(this.onHold(h.action)?' · mantenha pressionado':'');tip.style.left=e.clientX+15+'px';tip.style.top=e.clientY+12+'px';tip.hidden=false;c.style.cursor='pointer';}else{tip.hidden=true;c.style.cursor='grab';}});
- c.addEventListener('pointerleave',()=>{if(!hold){this.ghost.visible=false;this.dirty=true;}document.getElementById('tooltip').hidden=true;});}
+  visibleObject(o) {
+    for (let p = o; p; p = p.parent)
+      if (!p.visible || p === this.ghost || p === this.dragRoot || p === this.traceRoot) return false;
+    return true;
+  }
+  driverHit(e) {
+    if (this.toolId !== 'driver') return null;
+    const r = this.renderer.domElement.getBoundingClientRect();
+    this.scene.updateMatrixWorld(true);
+    this.camera.updateMatrixWorld(true);
+    let best = null;
+    this.scene.traverse(o => {
+      if (!o.userData.driverSeat || !this.visibleObject(o)) return;
+      const action = o.userData.action;
+      if (!this.onHold(action)) return;
+      const point = o.getWorldPosition(new T.Vector3()),
+        normal = new T.Vector3(0, 0, 1).applyQuaternion(o.parent.getWorldQuaternion(new T.Quaternion()));
+      if (normal.dot(this.camera.position.clone().sub(point)) <= 0) return;
+      const p = point.clone().project(this.camera);
+      if (p.z < -1 || p.z > 1) return;
+      const d = Math.hypot(
+        e.clientX - r.left - ((p.x + 1) * r.width) / 2,
+        e.clientY - r.top - ((1 - p.y) * r.height) / 2,
+      );
+      if (d > 24 || (best && d >= best.distance)) return;
+      const direction = point.clone().sub(this.camera.position).normalize(),
+        test = new T.Raycaster(this.camera.position, direction);
+      const hit = test
+        .intersectObjects(
+          this.scene.children.filter(c => c !== this.ghost),
+          true,
+        )
+        .find(h => h.object.isMesh && this.visibleObject(h.object));
+      if (hit && hit.distance < point.distanceTo(this.camera.position) - 0.035) return;
+      best = { action, point, normal, object: o, distance: d };
+    });
+    return best;
+  }
+  pick(e) {
+    if (/^tip[AB]$/.test(this.state?.held || '') && this.state.pending && this.doorAngle > 0.3) {
+      const id = this.state.held === 'tipA' ? this.state.pending.a : this.state.pending.b,
+        target = this.terminals[id];
+      if (target && this.visibleObject(target)) {
+        this.camera.updateMatrixWorld(true);
+        this.scene.updateMatrixWorld(true);
+        const point = target.getWorldPosition(new T.Vector3()),
+          p = point.clone().project(this.camera),
+          r = this.renderer.domElement.getBoundingClientRect();
+        if (
+          p.z > -1 &&
+          p.z < 1 &&
+          Math.hypot(
+            e.clientX - r.left - ((p.x + 1) * r.width) / 2,
+            e.clientY - r.top - ((1 - p.y) * r.height) / 2,
+          ) < 22
+        )
+          return { action: { kind: 'terminal', id }, point, object: target };
+      }
+    }
+    const near = this.driverHit(e);
+    if (near) return near;
+    const r = this.renderer.domElement.getBoundingClientRect();
+    this.pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, (-(e.clientY - r.top) / r.height) * 2 + 1);
+    this.camera.updateMatrixWorld(true);
+    this.scene.updateMatrixWorld(true);
+    this.ray.setFromCamera(this.pointer, this.camera);
+    const hits = this.ray.intersectObjects(
+      this.scene.children.filter(o => o !== this.ghost),
+      true,
+    );
+    for (const h of hits) {
+      if (!h.object.isMesh || !this.visibleObject(h.object)) continue;
+      let o = h.object;
+      while (o && !o.userData.action) o = o.parent;
+      if (o?.userData.action) return { action: o.userData.action, point: h.point, object: o };
+      return null;
+    }
+    return null;
+  }
+  placeDriver(h) {
+    const normal =
+      h.normal ||
+      new T.Vector3(0, 0, 1).applyQuaternion(h.object.parent.getWorldQuaternion(new T.Quaternion()));
+    this.toolQuaternion = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), normal);
+    this.ghost.quaternion.copy(this.toolQuaternion);
+    this.ghost.position.copy(h.point).addScaledVector(normal, 0.008);
+    this.ghost.visible = true;
+    this.dirty = true;
+  }
+  workFeedback(point, text, progress) {
+    const r = point.clone().project(this.camera);
+    this.tightenMarker.hidden = false;
+    this.tightenMarker.style.left = ((r.x + 1) * this.el.clientWidth) / 2 + 'px';
+    this.tightenMarker.style.top = ((1 - r.y) * this.el.clientHeight) / 2 + 'px';
+    this.tightenMarker.style.setProperty('--turn', Math.round(progress * 360) + 'deg');
+    this.tightenMarker.querySelector('b').textContent = text;
+  }
+  bind() {
+    const c = this.renderer.domElement;
+    let down = null,
+      hold = null,
+      feedbackTimer = null;
+    const stop = (cancelled = false) => {
+      if (hold) {
+        clearTimeout(hold);
+        hold = null;
+        if (cancelled) this.onStatus('Aperto interrompido. Mantenha pressionado o parafuso até completar.');
+      }
+      this.controls.enabled = true;
+      this.animatingTool = null;
+      this.ghost.visible = false;
+      this.tightenMarker.hidden = true;
+      this.dirty = true;
+    };
+    c.addEventListener(
+      'pointerdown',
+      e => {
+        if (e.button !== 0) return;
+        if (down && e.pointerId !== down.id) {
+          down = null;
+          stop(true);
+          return;
+        }
+        const h = this.pick(e);
+        down = { x: e.clientX, y: e.clientY, h, id: e.pointerId };
+        if (h && this.onHold(h.action)) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          clearTimeout(feedbackTimer);
+          this.controls.enabled = false;
+          c.setPointerCapture(e.pointerId);
+          this.placeDriver(h);
+          this.workPoint = h.point.clone();
+          this.animatingTool = performance.now();
+          this.workFeedback(this.workPoint, 'Apertando · mantenha pressionado', 0);
+          this.onStatus('Chave encaixada. Mantenha pressionado para apertar.');
+          hold = setTimeout(() => {
+            hold = null;
+            down = null;
+            this.animatingTool = null;
+            this.ghost.visible = false;
+            this.onAction(h.action, true);
+            this.controls.enabled = true;
+            this.workFeedback(this.workPoint, 'Aperto concluído', 1);
+            feedbackTimer = setTimeout(() => {
+              this.tightenMarker.hidden = true;
+              this.dirty = true;
+            }, 1000);
+          }, 850);
+        }
+      },
+      true,
+    );
+    c.addEventListener('pointerup', e => {
+      if (!down) return;
+      const d = down;
+      down = null;
+      const wasHolding = !!hold;
+      stop(wasHolding);
+      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 12 && !wasHolding) this.onAction(d.h?.action, false);
+    });
+    c.addEventListener('pointercancel', () => {
+      down = null;
+      stop(true);
+    });
+    c.addEventListener('lostpointercapture', () => {
+      if (hold) {
+        down = null;
+        stop(true);
+      }
+    });
+    window.addEventListener('pointerup', () => {
+      if (hold) {
+        down = null;
+        stop(true);
+      }
+    });
+    window.addEventListener('blur', () => {
+      down = null;
+      stop(true);
+    });
+    c.addEventListener('pointermove', e => {
+      if (hold) {
+        if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 34) {
+          down = null;
+          stop(true);
+        }
+        return;
+      }
+      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) down = null;
+      const h = this.pick(e);
+      this.ghost.visible = false;
+      if (h && this.toolId === 'driver' && this.onHold(h.action)) this.placeDriver(h);
+      else if (h && this.toolId !== 'hand' && this.toolId !== 'wire' && this.toolId !== 'driver') {
+        this.ghost.position.copy(h.point).add(new T.Vector3(0, 0, 0.08));
+        this.ghost.visible = true;
+      }
+      this.dirty = true;
+      const tip = document.getElementById('tooltip');
+      if (h) {
+        tip.textContent =
+          this.actionName(h.action) + (this.onHold(h.action) ? ' · mantenha pressionado' : '');
+        tip.style.left = e.clientX + 15 + 'px';
+        tip.style.top = e.clientY + 12 + 'px';
+        tip.hidden = false;
+        c.style.cursor = 'pointer';
+      } else {
+        tip.hidden = true;
+        c.style.cursor = 'grab';
+      }
+    });
+    c.addEventListener('pointerleave', () => {
+      if (!hold) {
+        this.ghost.visible = false;
+        this.dirty = true;
+      }
+      document.getElementById('tooltip').hidden = true;
+    });
+  }
 
- actionName(a){if(a.kind==='route')return 'Canaleta · acomodar o condutor no percurso';if(a.kind==='terminal'&&a.id.startsWith('X'))return (this.names?.[a.id]||a.id)+' · push-in, um condutor';if(a.kind==='door')return this.doorTarget>0?'Fechar porta do painel':'Abrir porta do painel';return a.kind==='slot'?a.id+' · ponto de montagem':a.kind==='terminal'?this.names?.[a.id]||a.id:a.kind==='mount'?a.id+' · '+({screw:'parafuso de fixação',latch:'trava do trilho',label:'porta-etiqueta',snap:'bloco de contato',pull:'corpo / retenção'}[a.op]||'componente'):a.kind==='wire'?({cut:'marca de corte',tip:'ponta '+a.end,label:'identificação da ponta '+a.end,discard:'descarte de fio'}[a.op]):a.kind==='button'?a.id:a.kind==='wirePath'?'Condutor · remover':'';}
- animate(time=performance.now()){if(this.fallback)requestAnimationFrame(()=>this.animate());let moving=false;if(Math.abs(this.doorAngle-this.doorTarget)>.001){this.doorAngle+=(this.doorTarget-this.doorAngle)*.095;this.door.rotation.y=this.doorAngle;moving=true;this.dirty=true;}if(moving&&this.state){this.redrawWires();if(this.traceSession)this.drawTrace();}if(this.animatingTool){const progress=Math.min(1,(performance.now()-this.animatingTool)/850);this.ghost.quaternion.copy(this.toolQuaternion);this.ghost.rotateY(progress*Math.PI*6);this.workFeedback(this.workPoint,'Apertando · '+Math.round(progress*100)+'%',progress);this.dirty=true;}if(!this.vr?.active)this.controls.update();this.vr?.update(time);this.updateHint();this.updateTraceBadge();if(!this.fallback){this.renderer.render(this.scene,this.camera);return;}if(!this.dirty||performance.now()-(this.lastFrame||0)<70)return;this.lastFrame=performance.now();this.dirty=false;this.scene.updateMatrixWorld(true);this.main.visible=this.doorAngle>.3;this.wireRoot.visible=this.doorAngle>.3;const h=this.el.clientHeight,cam=this.camera.position;this.scene.traverse(o=>{if(!o.userData.svgLabel)return;const info=o.userData.svgLabel,p=info.mesh.getWorldPosition(new T.Vector3()),normal=new T.Vector3(0,0,1).applyQuaternion(info.mesh.getWorldQuaternion(new T.Quaternion()));let inDoor=false;for(let parent=info.mesh;parent;parent=parent.parent)if(parent===this.door)inDoor=true;const behindClosedDoor=this.doorAngle<.3&&!inDoor&&p.x> -1.26&&p.x<.30&&p.y>.7&&p.y<2.8&&p.z<.3;o.visible=(()=>{for(let parent=info.mesh;parent;parent=parent.parent)if(!parent.visible)return false;return true;})()&&!behindClosedDoor&&normal.dot(cam.clone().sub(p))>0;const size=Math.min(110,info.width/(p.distanceTo(cam)*Math.tan(this.camera.fov*Math.PI/360))*h/2);info.inner.setAttribute('transform',`scale(${size/100})`);});this.renderer.render(this.scene,this.camera);}
+  actionName(a) {
+    if (a.kind === 'route') return 'Canaleta · acomodar o condutor no percurso';
+    if (a.kind === 'terminal' && a.id.startsWith('X'))
+      return (this.names?.[a.id] || a.id) + ' · push-in, um condutor';
+    if (a.kind === 'door') return this.doorTarget > 0 ? 'Fechar porta do painel' : 'Abrir porta do painel';
+    return a.kind === 'slot'
+      ? a.id + ' · ponto de montagem'
+      : a.kind === 'terminal'
+        ? this.names?.[a.id] || a.id
+        : a.kind === 'mount'
+          ? a.id +
+            ' · ' +
+            ({
+              screw: 'parafuso de fixação',
+              latch: 'trava do trilho',
+              label: 'porta-etiqueta',
+              snap: 'bloco de contato',
+              pull: 'corpo / retenção',
+            }[a.op] || 'componente')
+          : a.kind === 'wire'
+            ? {
+                cut: 'marca de corte',
+                tip: 'ponta ' + a.end,
+                label: 'identificação da ponta ' + a.end,
+                discard: 'descarte de fio',
+              }[a.op]
+            : a.kind === 'button'
+              ? a.id
+              : a.kind === 'wirePath'
+                ? 'Condutor · remover'
+                : '';
+  }
+  animate(time = performance.now()) {
+    if (this.fallback) requestAnimationFrame(() => this.animate());
+    let moving = false;
+    if (Math.abs(this.doorAngle - this.doorTarget) > 0.001) {
+      this.doorAngle += (this.doorTarget - this.doorAngle) * 0.095;
+      this.door.rotation.y = this.doorAngle;
+      moving = true;
+      this.dirty = true;
+    }
+    if (moving && this.state) {
+      this.redrawWires();
+      if (this.traceSession) this.drawTrace();
+    }
+    if (this.animatingTool) {
+      const progress = Math.min(1, (performance.now() - this.animatingTool) / 850);
+      this.ghost.quaternion.copy(this.toolQuaternion);
+      this.ghost.rotateY(progress * Math.PI * 6);
+      this.workFeedback(this.workPoint, 'Apertando · ' + Math.round(progress * 100) + '%', progress);
+      this.dirty = true;
+    }
+    if (!this.vr?.active) this.controls.update();
+    this.vr?.update(time);
+    this.updateHint();
+    this.updateTraceBadge();
+    if (!this.fallback) {
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
+    if (!this.dirty || performance.now() - (this.lastFrame || 0) < 70) return;
+    this.lastFrame = performance.now();
+    this.dirty = false;
+    this.scene.updateMatrixWorld(true);
+    this.main.visible = this.doorAngle > 0.3;
+    this.wireRoot.visible = this.doorAngle > 0.3;
+    const h = this.el.clientHeight,
+      cam = this.camera.position;
+    this.scene.traverse(o => {
+      if (!o.userData.svgLabel) return;
+      const info = o.userData.svgLabel,
+        p = info.mesh.getWorldPosition(new T.Vector3()),
+        normal = new T.Vector3(0, 0, 1).applyQuaternion(info.mesh.getWorldQuaternion(new T.Quaternion()));
+      let inDoor = false;
+      for (let parent = info.mesh; parent; parent = parent.parent) if (parent === this.door) inDoor = true;
+      const behindClosedDoor =
+        this.doorAngle < 0.3 && !inDoor && p.x > -1.26 && p.x < 0.3 && p.y > 0.7 && p.y < 2.8 && p.z < 0.3;
+      o.visible =
+        (() => {
+          for (let parent = info.mesh; parent; parent = parent.parent) if (!parent.visible) return false;
+          return true;
+        })() &&
+        !behindClosedDoor &&
+        normal.dot(cam.clone().sub(p)) > 0;
+      const size = Math.min(
+        110,
+        ((info.width / (p.distanceTo(cam) * Math.tan((this.camera.fov * Math.PI) / 360))) * h) / 2,
+      );
+      info.inner.setAttribute('transform', `scale(${size / 100})`);
+    });
+    this.renderer.render(this.scene, this.camera);
+  }
 }
