@@ -2,6 +2,10 @@
 
 Simulador 3D para montagem mecânica e conexão de um comando industrial de 24 Vcc, com suporte a computador, celular e modo VR via WebXR.
 
+## Acesso online
+
+Publicado pelo GitHub Pages em https://luciano-cognisense.github.io/montagem_paineis/ (HTTPS, necessário para o modo VR). A publicação roda a cada push na `main` (`.github/workflows/pages.yml`) e executa os testes antes.
+
 ## Executar localmente
 
 Na raiz do repositório:
