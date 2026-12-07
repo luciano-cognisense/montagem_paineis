@@ -686,3 +686,57 @@ footer {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* ---------- Lista de ângulos de visão ---------- */
+.menu-item-wrap {
+  position: relative;
+}
+.menu-item-wrap > .menu-btn {
+  width: 100%;
+}
+.view-menu {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 8px);
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 210px;
+  padding: 8px;
+  border-radius: 12px;
+  background: #2b2b2bf5;
+  box-shadow: 0 4px 14px #0006;
+}
+#resources .view-menu button {
+  display: block;
+  min-height: 0;
+  width: auto;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: #3d3d3d;
+  color: #fff;
+  font-size: 14.5px;
+  text-align: left;
+  white-space: nowrap;
+}
+#resources .view-menu button:hover {
+  background: #4b4b4b;
+}
+#resources .view-menu button.current {
+  background: var(--cyan);
+  font-weight: 600;
+}
+#resources .view-menu .view-door {
+  margin-top: 4px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px #ffffff40;
+}
+@media (max-width: 900px), (max-height: 600px) {
+  .view-menu {
+    position: static;
+    margin-top: 6px;
+    min-width: 0;
+  }
+}

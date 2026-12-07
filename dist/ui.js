@@ -81,7 +81,7 @@ const TUTORIAL = [
   },
 ];
 
-export function initUI({ getScene, getState, getContext, onReset }) {
+export function initUI({ getScene, getState, getContext, onReset, toggleDoor }) {
   const stats = { start: Date.now(), errors: 0 };
   try {
     const saved = JSON.parse(localStorage.getItem(STATS_KEY));
@@ -274,24 +274,56 @@ export function initUI({ getScene, getState, getContext, onReset }) {
   };
 
   /* ---------- Atalhos do menu ---------- */
-  const views = [
-    ['general', 'Visão geral'],
-    ['panel', 'Interior do painel'],
-    ['distribution', 'Bornes de distribuição'],
-    ['bench', 'Bancada'],
-  ];
-  let view = 0;
-  $('camCycle').onclick = () => {
-    const list = views.slice(),
-      st = getState();
-    if (st.pending && !st.pending.state.routed) list.push(['cable', 'Percurso do cabo']);
-    view = (view + 1) % list.length;
-    const [mode, name] = list[view];
-    if (mode === 'cable') getScene().fitCableRoute();
-    else getScene().fit(mode);
-    toast(name, 'info');
-    $('lab').classList.remove('menu-open');
+  /* Ângulos de visão: o botão abre uma lista; o ângulo atual fica destacado. */
+  const VIEW_NAMES = {
+    general: 'Visão geral',
+    panel: 'Interior do painel',
+    distribution: 'Bornes de distribuição',
+    bench: 'Bancada',
+    cable: 'Percurso do cabo',
   };
+  let currentView = 'general';
+  const viewMenu = $('viewMenu');
+  function renderViewMenu() {
+    const st = getState(),
+      routing = !!(st.pending && !st.pending.state.routed);
+    for (const b of viewMenu.querySelectorAll('[data-view]')) {
+      const id = b.dataset.view;
+      if (id === 'cable') b.hidden = !routing;
+      if (id === 'door') b.textContent = getScene().doorTarget > 0 ? 'Fechar porta' : 'Abrir porta';
+      else b.classList.toggle('current', id === currentView);
+      b.setAttribute('aria-current', String(id === currentView));
+    }
+  }
+  function setViewMenu(open) {
+    if (open) renderViewMenu();
+    viewMenu.hidden = !open;
+    $('camCycle').classList.toggle('active', open);
+    $('camCycle').setAttribute('aria-expanded', String(open));
+  }
+  $('camCycle').onclick = () => setViewMenu(viewMenu.hidden);
+  viewMenu.addEventListener('click', e => {
+    const b = e.target.closest('[data-view]');
+    if (!b) return;
+    const id = b.dataset.view;
+    if (id === 'door') {
+      toggleDoor();
+      renderViewMenu();
+      return;
+    }
+    currentView = id;
+    if (id === 'cable') getScene().fitCableRoute();
+    else getScene().fit(id);
+    toast(VIEW_NAMES[id], 'info');
+    setViewMenu(false);
+    $('lab').classList.remove('menu-open');
+  });
+  document.addEventListener('pointerdown', e => {
+    if (!viewMenu.hidden && !e.target.closest('.menu-item-wrap')) setViewMenu(false);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !viewMenu.hidden) setViewMenu(false);
+  });
   $('hintMenu').onclick = () => {
     $('hint').click();
     $('lab').classList.remove('menu-open');
