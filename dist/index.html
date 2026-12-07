@@ -55,12 +55,6 @@
             <path d="M9 4v14M15 6v14" /></svg
           ><span>Material técnico</span>
         </button>
-        <button id="verify" class="menu-btn">
-          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="11" cy="11" r="6.5" />
-            <path d="M16 16l5 5" /></svg
-          ><span>Verificar etapa</span>
-        </button>
         <button id="camCycle" class="menu-btn">
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 8h3l2-2.5h6L17 8h3v11H4z" />
@@ -112,14 +106,15 @@
           <div class="progress"><span id="progress"></span></div>
           <small id="progressLabel"></small>
         </div>
+        <div class="obj-verify">
+          <button id="verify">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="6.5" />
+              <path d="M16 16l5 5" /></svg
+            ><span>Verificar etapa</span>
+          </button>
+        </div>
       </section>
-      <div class="camera" aria-label="Câmera">
-        <button id="fit">Geral</button><button id="interior">Painel</button
-        ><button id="distribution">Bornes</button><button id="routeView" hidden>Percurso</button
-        ><button id="bench">Bancada</button><button id="door">Fechar porta</button
-        ><button id="zoomOut" aria-label="Afastar câmera">−</button
-        ><button id="zoomIn" aria-label="Aproximar câmera">+</button>
-      </div>
       <section id="tray" aria-label="Bandeja de componentes e ferramentas">
         <div class="tray-head">
           <b id="trayTitle">COMPONENTES</b>

@@ -205,7 +205,6 @@ function renderUI() {
     wasRouting = routing;
   }
   $('restartRoute').hidden = !(s.pending && !s.pending.state.routed);
-  $('routeView').hidden = !(s.pending && !s.pending.state.routed);
   const lastScroll = $('items').dataset.tab === tab ? $('items').scrollLeft : 0;
   ui.update(s);
   $('instruction').textContent = procedureText();
@@ -290,7 +289,6 @@ function choose(id) {
   } else if (id.startsWith('wire:')) {
     if (s.pending) {
       status('Há um fio na bancada. Termine a preparação ou descarte-o.');
-      scene.fit('bench');
       return;
     }
     s.color = id.slice(5);
@@ -449,13 +447,7 @@ function updateGuide() {
   }
   scene.setHint(g.action || null);
   const key = JSON.stringify([g.action, g.focus]);
-  if (g.action && key !== lastHintFocus) {
-    if (g.focus === 'panel') scene.fit('panel');
-    else if (g.focus === 'cable') scene.fitCableRoute();
-    else if (['bench', 'general', 'distribution'].includes(g.focus)) scene.fit(g.focus);
-    else if (g.focus) scene.focus(g.focus);
-    lastHintFocus = key;
-  }
+  if (g.action && key !== lastHintFocus) lastHintFocus = key; /* a câmera só muda em Alternar visão */
 }
 $('restartRoute').onclick = () => {
   if (!scene.traceSession) return;
@@ -467,7 +459,6 @@ $('restartRoute').onclick = () => {
   scene.drawTrace();
   status('Percurso reiniciado. Pegue a ponta na origem.');
 };
-$('routeView').onclick = () => scene.fitCableRoute();
 $('hint').onclick = () => {
   hints = !hints;
   lastHintFocus = '';
@@ -624,7 +615,6 @@ function onAction(a, heldEnough = false) {
     status('Percurso definido. As pontas ainda não estão conectadas. Corte e prepare o condutor na bancada.');
     tab = 'tools';
     redraw();
-    scene.fit('bench');
     return;
   }
   if (a?.kind === 'door') {
@@ -655,7 +645,6 @@ function onAction(a, heldEnough = false) {
       return;
     }
     mountAction(id, { kind: 'place', item: 'body', target: 'mount' });
-    scene.focus(id);
     return;
   }
   if (a.kind === 'mount') {
@@ -785,7 +774,6 @@ function onAction(a, heldEnough = false) {
     actionDone('pickup');
     status('Percurso iniciado. Pegue a ponta na origem e conduza o fio pelas canaletas até o destino.');
     redraw();
-    scene.fitCableRoute();
     return;
   }
   if (a.kind === 'route') {
@@ -808,7 +796,6 @@ function onAction(a, heldEnough = false) {
     status(
       'A passagem exige conduzir o cabo: pegue a ponta na origem e siga pelas canaletas até o destino. Use Mostrar dica para ver a trilha.',
     );
-    scene.fitCableRoute();
     return;
   }
   if (a.kind === 'wire') {
@@ -848,11 +835,7 @@ function onAction(a, heldEnough = false) {
       s.held = 'tip' + a.end;
       status('Ponta ' + a.end + ' na mão · leve até ' + names[a.end === 'A' ? s.pending.a : s.pending.b]);
       redraw();
-      const id = a.end === 'A' ? s.pending.a : s.pending.b;
-      if (id.startsWith('H') || id.startsWith('STOP') || id.startsWith('START')) {
-        scene.setDoor(true);
-        scene.fit('general');
-      } else scene.fit(id.startsWith('X') ? 'distribution' : 'panel');
+      scene.setDoor(true); /* abre a porta, sem mover a câmera */
       return;
     }
   }
@@ -931,23 +914,18 @@ function reference(kind = 'doc') {
   $('refContent').innerHTML =
     kind === 'log'
       ? `<h3>Testes do comando</h3>${stages.map(([id, t]) => '<p>' + (s.tests.includes(id) ? '✓ ' : '○ ') + t + '</p>').join('')}<h3>Operações recentes</h3>${s.logs.map(l => '<p>' + l + '</p>').join('')}`
-      : `<h3>Partida direta com retenção</h3><p>Comando 24 Vcc. Parada NF e proteção NF em série. Partida NA e contato de retenção NA em paralelo. A bobina retorna a 0 V.</p><p><b>Montagem:</b> monte KM1, FT1, botoeiras e os quatro blocos no trilho. X1 distribui +24 V; X2 distribui 0 V. X3 reúne o potencial após FT1:96; X4 reúne a partida/retenção antes de KM1:A1. Cada bloco tem seis pontos internamente comuns, porém os quatro blocos são isolados entre si. Não há ponte entre X1 e X2.</p><h3>Fiação pelo percurso físico</h3><ol><li>Consulte a tabela e escolha um fio em Cabos. Toque nos bornes de origem e destino; esses pontos são referências, sem conexão elétrica nesta fase.</li><li>Pegue a ponta na origem e conduza o cabo pelas canaletas até o destino. O cabo aparece à medida que você avança. Solte para pausar, ajuste a câmera e retome na ponta. Fora da canaleta, o avanço é interrompido. Mostrar dica revela a trilha completa; Recomeçar percurso permite outra tentativa.</li><li>Na bancada, corte na marca e decape A e B. A referência de bloco é a família PTFIX de seis conexões push-in, montada em adaptador DIN. Para esta família, a faixa de decapagem dos pontos de 2,5 mm² é 8–10 mm; a animação simplifica a regulagem. Os demais componentes exigem sua própria ficha técnica.</li><li>Aplique um terminal tubular em cada ponta, crimpe e identifique. Use terminais compatíveis com o condutor e com o borne.</li><li>Após definir o percurso, prepare as duas pontas na bancada. O trajeto da porta inclui o laço flexível e as fixações de alívio de tração já representados.</li><li>Pegue cada ponta e insira no ponto da tabela. Nos blocos X1–X4, a conexão push-in fixa a ponta por inserção. Nos dispositivos com parafuso, pegue a chave e mantenha pressionado até concluir o aperto.</li><li>Após conferir todos os fios, toque na canaleta para encaixar as tampas. Use Verificar etapa e realize os testes do comando.</li><li>Há um condutor por ponto. Use as saídas individuais dos blocos; não coloque vários fios no mesmo parafuso da fonte ou de KM1.</li></ol><p>A canaleta organiza os fios, sem criar conexão elétrica. As junções elétricas são feitas dentro dos blocos. O encaminhamento exige seguir o trajeto físico com tolerância de movimento; a colocação no fundo da canaleta é simplificada. O comprimento é representado pelo percurso visual, sem escala dimensional validada. Fonte de 24 V protegida e equipotencialização do gabinete/porta são condições pré-montadas deste recorte. O circuito de potência e a ligação da fonte à rede não são executados nesta prática.</p><p>Referências: <a href="https://www.phoenixcontact.com/en-us/products/distributor-terminal-block-ptfix-6x25-bk-3273278?type=pdf" target="_blank" rel="noopener">PTFIX 6X2,5 — dados de conexão</a>; <a href="https://www.phoenixcontact.com/en-pc/products/control-cabinet-accessories/cable-routing-and-cable-protection" target="_blank" rel="noopener">encaminhamento e passagem para portas</a>. As geometrias são didáticas, sem representar certificação do conjunto. Bitola, proteção, capacidade e torque de um painel físico dependem do projeto e dos modelos efetivamente empregados.</p><table><thead><tr><th>Fio</th><th>Origem</th><th>Destino</th></tr></thead><tbody>${M.required.map((w, i) => '<tr><td>C' + String(i + 1).padStart(2, '0') + '</td><td>' + names[w[0]] + '</td><td>' + names[w[1]] + '</td></tr>').join('')}</tbody></table><p>O circuito de potência do motor não faz parte deste recorte. Os modelos 3D são representações geométricas dos componentes.</p><p><b>VR:</b> no navegador do headset, use Entrar em VR. Aponte com um dos controles e pressione o gatilho para operar. Segure para levar uma peça ao encaixe, apertar um parafuso ou conduzir o cabo pelas canaletas. Solte o gatilho para pausar; mire na ponta para retomar. A bancada lateral oferece componentes, ferramentas e material técnico. As posições Painel, Bancada e Porta são mudanças instantâneas; Recentralizar retorna à frente do painel. Use Sair de VR para voltar ao modo convencional. Esta versão utiliza os controles rastreados.</p><p><b>Câmera:</b> arraste para girar; Shift + arrastar ou dois dedos para deslocar; roda do mouse ou pinça para ampliar. Use Geral, Painel e Bancada para enquadrar.</p>`;
+      : `<h3>Partida direta com retenção</h3><p>Comando 24 Vcc. Parada NF e proteção NF em série. Partida NA e contato de retenção NA em paralelo. A bobina retorna a 0 V.</p><p><b>Montagem:</b> monte KM1, FT1, botoeiras e os quatro blocos no trilho. X1 distribui +24 V; X2 distribui 0 V. X3 reúne o potencial após FT1:96; X4 reúne a partida/retenção antes de KM1:A1. Cada bloco tem seis pontos internamente comuns, porém os quatro blocos são isolados entre si. Não há ponte entre X1 e X2.</p><h3>Fiação pelo percurso físico</h3><ol><li>Consulte a tabela e escolha um fio em Cabos. Toque nos bornes de origem e destino; esses pontos são referências, sem conexão elétrica nesta fase.</li><li>Pegue a ponta na origem e conduza o cabo pelas canaletas até o destino. O cabo aparece à medida que você avança. Solte para pausar, ajuste a câmera e retome na ponta. Fora da canaleta, o avanço é interrompido. Mostrar dica revela a trilha completa; Recomeçar percurso permite outra tentativa.</li><li>Na bancada, corte na marca e decape A e B. A referência de bloco é a família PTFIX de seis conexões push-in, montada em adaptador DIN. Para esta família, a faixa de decapagem dos pontos de 2,5 mm² é 8–10 mm; a animação simplifica a regulagem. Os demais componentes exigem sua própria ficha técnica.</li><li>Aplique um terminal tubular em cada ponta, crimpe e identifique. Use terminais compatíveis com o condutor e com o borne.</li><li>Após definir o percurso, prepare as duas pontas na bancada. O trajeto da porta inclui o laço flexível e as fixações de alívio de tração já representados.</li><li>Pegue cada ponta e insira no ponto da tabela. Nos blocos X1–X4, a conexão push-in fixa a ponta por inserção. Nos dispositivos com parafuso, pegue a chave e mantenha pressionado até concluir o aperto.</li><li>Após conferir todos os fios, toque na canaleta para encaixar as tampas. Use Verificar etapa e realize os testes do comando.</li><li>Há um condutor por ponto. Use as saídas individuais dos blocos; não coloque vários fios no mesmo parafuso da fonte ou de KM1.</li></ol><p>A canaleta organiza os fios, sem criar conexão elétrica. As junções elétricas são feitas dentro dos blocos. O encaminhamento exige seguir o trajeto físico com tolerância de movimento; a colocação no fundo da canaleta é simplificada. O comprimento é representado pelo percurso visual, sem escala dimensional validada. Fonte de 24 V protegida e equipotencialização do gabinete/porta são condições pré-montadas deste recorte. O circuito de potência e a ligação da fonte à rede não são executados nesta prática.</p><p>Referências: <a href="https://www.phoenixcontact.com/en-us/products/distributor-terminal-block-ptfix-6x25-bk-3273278?type=pdf" target="_blank" rel="noopener">PTFIX 6X2,5 — dados de conexão</a>; <a href="https://www.phoenixcontact.com/en-pc/products/control-cabinet-accessories/cable-routing-and-cable-protection" target="_blank" rel="noopener">encaminhamento e passagem para portas</a>. As geometrias são didáticas, sem representar certificação do conjunto. Bitola, proteção, capacidade e torque de um painel físico dependem do projeto e dos modelos efetivamente empregados.</p><table><thead><tr><th>Fio</th><th>Origem</th><th>Destino</th></tr></thead><tbody>${M.required.map((w, i) => '<tr><td>C' + String(i + 1).padStart(2, '0') + '</td><td>' + names[w[0]] + '</td><td>' + names[w[1]] + '</td></tr>').join('')}</tbody></table><p>O circuito de potência do motor não faz parte deste recorte. Os modelos 3D são representações geométricas dos componentes.</p><p><b>VR:</b> no navegador do headset, use Entrar em VR. Aponte com um dos controles e pressione o gatilho para operar. Segure para levar uma peça ao encaixe, apertar um parafuso ou conduzir o cabo pelas canaletas. Solte o gatilho para pausar; mire na ponta para retomar. A bancada lateral oferece componentes, ferramentas e material técnico. As posições Painel, Bancada e Porta são mudanças instantâneas; Recentralizar retorna à frente do painel. Use Sair de VR para voltar ao modo convencional. Esta versão utiliza os controles rastreados.</p><p><b>Câmera:</b> arraste para girar; Shift + arrastar ou dois dedos para deslocar; roda do mouse ou pinça para ampliar. Use Alternar visão, no menu, para enquadrar o painel, os bornes ou a bancada.</p>`;
 }
 function toggleDoor() {
   if (!ready) return;
   const open = scene.doorTarget === 0;
   scene.setDoor(open);
-  scene.fit(open ? 'general' : 'front');
   sounds.play(open ? 'press' : 'snap');
   status(
     open
       ? 'Porta aberta. Arraste uma peça da bandeja até o encaixe.'
-      : 'Porta fechada. Toque no puxador ou em Abrir porta para acessar o interior.',
+      : 'Porta fechada. Toque no puxador para acessar o interior.',
   );
-}
-function syncDoor(open) {
-  $('door').textContent = open ? 'Fechar porta' : 'Abrir porta';
-  $('door').setAttribute('aria-expanded', String(open));
 }
 function dragTarget(item, a) {
   if (!a) return false;
@@ -1163,7 +1141,6 @@ $('reset').onclick = () => {
   };
   status('Nova montagem iniciada. Use Desfazer para recuperar a anterior.');
   redraw();
-  scene.fit();
 };
 $('undo').onclick = () => {
   if (!undo) return;
@@ -1246,13 +1223,6 @@ $('commandsToggle').onclick = () => {
   const open = $('lab').classList.toggle('commands-open');
   $('commandsToggle').setAttribute('aria-expanded', String(open));
 };
-$('fit').onclick = () => scene.fit();
-$('interior').onclick = () => scene.fit('panel');
-$('distribution').onclick = () => scene.fit('distribution');
-$('bench').onclick = () => scene.fit('bench');
-$('door').onclick = toggleDoor;
-$('zoomIn').onclick = () => scene.zoom(0.8);
-$('zoomOut').onclick = () => scene.zoom(1.25);
 $('soundToggle').onclick = () => {
   sounds.enabled = !sounds.enabled;
   sounds.save();
@@ -1303,17 +1273,11 @@ try {
       'Teste partida, retenção, parada, proteção, rearme e retorno.',
     ],
   });
-  scene.onDoorChange = syncDoor;
-  syncDoor(scene.doorTarget > 0);
   ready = true;
   $('loading').remove();
   redraw();
   ui.maybeShowTutorial();
   if (scene.fallback) status('Modo de compatibilidade 3D · arraste para girar o cenário.');
-  if (s.pending) {
-    if (s.pending.state.routed) scene.fit('bench');
-    else scene.fitCableRoute();
-  }
   if (s.migrated) {
     status(
       'Projeto atualizado: montagem preservada. Monte X1–X4 e refaça os cabos com distribuição e canaletas. A prática anterior foi guardada em backup local.',
