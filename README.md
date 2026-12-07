@@ -4,6 +4,8 @@ Simulador 3D para montagem mecânica e conexão de um comando industrial de 24 V
 
 ## Acesso online
 
+A raiz do repositório tem um `index.html` que redireciona para `dist/`, então o endereço funciona mesmo se o Pages estiver configurado como "Deploy from a branch".
+
 Publicado pelo GitHub Pages em https://luciano-cognisense.github.io/montagem_paineis/ (HTTPS, necessário para o modo VR). A publicação roda a cada push na `main` (`.github/workflows/pages.yml`) e executa os testes antes.
 
 ## Executar localmente
