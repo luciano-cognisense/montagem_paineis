@@ -1,12 +1,176 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#17343f"><title>Montagem de painéis · Laboratório 3D</title><link rel="stylesheet" href="style.css"><script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script></head><body>
-<main id="lab"><div id="viewport" aria-label="Cenário 3D de montagem de painel elétrico"><p id="loading">Preparando o laboratório 3D…</p></div>
-<header><button id="menu" aria-label="Abrir recursos da prática">☰</button><div class="brand"><span class="brand-mark">LD</span><span>LABORATÓRIOS DIGITAIS <b>Montagem de painéis industriais</b></span></div><button id="enterVR" disabled title="Verificando suporte a VR">Entrar em VR</button><button id="soundToggle" aria-pressed="true" title="Ativar ou silenciar sons da montagem">Sons: ligados</button><span class="edition">3D · STANDARD</span><button id="fullscreen" aria-label="Tela cheia">⛶</button></header>
-<nav id="resources" aria-label="Recursos da prática"><button id="doc">▤ <span>Material técnico</span></button><button id="verify">✓ <span>Verificar etapa</span></button><button id="logOpen">≡ <span>Registro da prática</span></button><button id="reset">⟳ <span>Reiniciar montagem</span></button><a href="https://painel-industrial-standard-lj.luciano-fpolis.chatgpt.site" target="_blank" rel="noopener">Versão original</a></nav>
-<section class="procedure"><span class="eyebrow">PROCEDIMENTO</span><h1 id="stage">Montagem mecânica</h1><p id="instruction">Pegue uma peça na bandeja e leve ao ponto de montagem.</p><button id="hint" aria-pressed="false">Dica para começar</button><button id="restartRoute" hidden>Recomeçar percurso</button><div class="progress"><span id="progress"></span></div></section>
-<div class="camera" aria-label="Câmera"><button id="fit">Geral</button><button id="interior">Painel</button><button id="distribution">Bornes</button><button id="routeView" hidden>Percurso</button><button id="bench">Bancada</button><button id="door">Fechar porta</button><button id="zoomOut" aria-label="Afastar câmera">−</button><button id="zoomIn" aria-label="Aproximar câmera">+</button></div>
-<section id="tray" aria-label="Bandeja de componentes e ferramentas"><div class="tray-head"><b id="trayTitle">COMPONENTES</b><div role="group" aria-label="Bandeja"><button data-tab="parts" class="selected">Componentes</button><button data-tab="tools">Ferramentas</button><button data-tab="wires">Cabos</button></div><button id="fold" aria-label="Recolher bandeja">⌄</button></div><div id="items" aria-label="Lista de componentes e ferramentas"></div><div id="trayNavigation" class="tray-navigation" hidden><button id="trayPrevious" aria-label="Ver itens anteriores da bandeja">Anterior</button><span id="trayPosition" aria-live="off"></span><button id="trayNext" aria-label="Ver próximos itens da bandeja">Próximos</button></div><div class="hand"><span id="hand">Clique diretamente nas peças</span><button id="release">Guardar</button></div></section>
-<section class="commands" aria-label="Comandos do circuito"><label><input type="checkbox" id="power"> Alimentação 24 Vcc</label><div><button id="start" class="start">PARTIDA</button><button id="stop" class="stop">PARADA</button><button id="trip">Teste do relé</button><button id="rearm">Rearmar</button></div><span id="circuitStatus">Comando desenergizado</span></section>
-<button id="commandsToggle" aria-expanded="false">Comandos</button>
-<aside id="reference" hidden aria-label="Material de apoio"><div class="ref-header"><h2 id="refTitle">Material técnico</h2><button id="closeRef" aria-label="Fechar referência">×</button></div><div id="refContent"></div></aside>
-<footer><span id="status" role="status" aria-live="polite">Arraste o cenário para girar. Use dois dedos para mover e ampliar.</span><button id="undo" hidden>Desfazer</button><span id="saveState">Prática salva neste navegador</span></footer><div id="tooltip" hidden></div>
-</main><script src="model.js"></script><script src="physical-model.js"></script><script type="module" src="app.js"></script></body></html>
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#2260d3" />
+    <title>Montagem de painéis · Laboratório 3D</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="theme.css" />
+    <script type="importmap">
+      { "imports": { "three": "./vendor/three.module.js" } }
+    </script>
+  </head>
+  <body>
+    <main id="lab">
+      <div id="viewport" aria-label="Cenário 3D de montagem de painel elétrico">
+        <p id="loading">Preparando o laboratório 3D…</p>
+      </div>
+      <header>
+        <button id="menu" aria-label="Abrir recursos da prática">☰</button>
+        <div class="brand">
+          <span class="brand-name">Laboratório Digital</span><span class="brand-sep"></span
+          ><span class="brand-sub">Plataforma de Treinamento Industrial</span>
+        </div>
+        <span class="lab-title">Montagem de painéis industriais<em>Exercício 1</em></span>
+        <div class="header-tools">
+          <button id="enterVR" disabled title="Verificando suporte a VR">Entrar em VR</button>
+          <button id="soundToggle" aria-pressed="true" title="Ativar ou silenciar sons da montagem">
+            Sons: ligados
+          </button>
+          <button id="fullscreen" aria-label="Tela cheia">⛶</button>
+        </div>
+      </header>
+      <nav id="resources" aria-label="Recursos da prática">
+        <div class="menu-row">
+          <button id="syllabus" class="menu-btn">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg
+            ><span>Ementa da prática</span>
+          </button>
+          <button
+            id="objToggle"
+            class="menu-square"
+            aria-label="Mostrar ou ocultar o objetivo"
+            aria-pressed="true"
+          >
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3.5" y="4" width="17" height="16" rx="2" />
+              <path d="M14.5 4v16" />
+            </svg>
+          </button>
+        </div>
+        <button id="doc" class="menu-btn">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" />
+            <path d="M9 4v14M15 6v14" /></svg
+          ><span>Material técnico</span>
+        </button>
+        <button id="verify" class="menu-btn">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="6.5" />
+            <path d="M16 16l5 5" /></svg
+          ><span>Verificar etapa</span>
+        </button>
+        <button id="camCycle" class="menu-btn">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 8h3l2-2.5h6L17 8h3v11H4z" />
+            <circle cx="12" cy="13" r="3.4" /></svg
+          ><span>Alternar visão</span>
+        </button>
+        <button id="hintMenu" class="menu-btn">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M15.5 8.5l-2 5-5 2 2-5z" /></svg
+          ><span>Dica</span>
+        </button>
+        <button id="tutorial" class="menu-btn">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 9a3 3 0 116 0c0 2-3 2.3-3 4.5" />
+            <path d="M12 17.5v.5" />
+            <path d="M4 21h16" /></svg
+          ><span>Tutorial</span>
+        </button>
+        <button id="logOpen" class="menu-btn">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="5" y="4" width="14" height="17" rx="2" />
+            <path d="M9 4h6v3H9zM8.5 12h7M8.5 16h7" /></svg
+          ><span>Registro da prática</span>
+        </button>
+        <button id="reset" class="menu-btn">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 11a8 8 0 00-14-4.5L4 9" />
+            <path d="M4 4v5h5" />
+            <path d="M4 13a8 8 0 0014 4.5L20 15" />
+            <path d="M20 20v-5h-5" /></svg
+          ><span>Reiniciar</span>
+        </button>
+      </nav>
+      <section class="procedure" id="objective" aria-label="Objetivo da etapa">
+        <div class="obj-head">
+          <button id="objFold" class="obj-chevron" aria-expanded="true" aria-label="Recolher objetivo">
+            ›
+          </button>
+          <h1 id="stage">Montagem mecânica</h1>
+        </div>
+        <div class="obj-body">
+          <p id="substep" class="substep"></p>
+          <p id="instruction">Pegue uma peça na bandeja e leve ao ponto de montagem.</p>
+          <div class="obj-actions">
+            <button id="hint" aria-pressed="false">Dica para começar</button>
+            <button id="restartRoute" hidden>Recomeçar percurso</button>
+          </div>
+          <div class="progress"><span id="progress"></span></div>
+          <small id="progressLabel"></small>
+        </div>
+      </section>
+      <div class="camera" aria-label="Câmera">
+        <button id="fit">Geral</button><button id="interior">Painel</button
+        ><button id="distribution">Bornes</button><button id="routeView" hidden>Percurso</button
+        ><button id="bench">Bancada</button><button id="door">Fechar porta</button
+        ><button id="zoomOut" aria-label="Afastar câmera">−</button
+        ><button id="zoomIn" aria-label="Aproximar câmera">+</button>
+      </div>
+      <section id="tray" aria-label="Bandeja de componentes e ferramentas">
+        <div class="tray-head">
+          <b id="trayTitle">COMPONENTES</b>
+          <div role="group" aria-label="Bandeja">
+            <button data-tab="parts" class="selected">Componentes</button
+            ><button data-tab="tools">Ferramentas</button><button data-tab="wires">Cabos</button>
+          </div>
+          <button id="fold" aria-label="Recolher bandeja">⌄</button>
+        </div>
+        <div id="items" aria-label="Lista de componentes e ferramentas"></div>
+        <div id="trayNavigation" class="tray-navigation" hidden>
+          <button id="trayPrevious" aria-label="Ver itens anteriores da bandeja">Anterior</button
+          ><span id="trayPosition" aria-live="off"></span
+          ><button id="trayNext" aria-label="Ver próximos itens da bandeja">Próximos</button>
+        </div>
+        <div class="hand">
+          <span id="hand">Clique diretamente nas peças</span><button id="release">Guardar</button>
+        </div>
+      </section>
+      <section class="commands" aria-label="Comandos do circuito">
+        <label><input type="checkbox" id="power" /> Alimentação 24 Vcc</label>
+        <div>
+          <button id="start" class="start">PARTIDA</button><button id="stop" class="stop">PARADA</button
+          ><button id="trip">Teste do relé</button><button id="rearm">Rearmar</button>
+        </div>
+        <span id="circuitStatus">Comando desenergizado</span>
+      </section>
+      <button id="commandsToggle" aria-expanded="false">Comandos</button>
+      <aside id="reference" hidden aria-label="Material de apoio">
+        <div class="ref-header">
+          <h2 id="refTitle">Material técnico</h2>
+          <button id="closeRef" aria-label="Fechar referência">×</button>
+        </div>
+        <div id="refContent"></div>
+      </aside>
+      <footer>
+        <span id="version">Versão: 1.1.0</span>
+        <span id="status" role="status" aria-live="polite"
+          >Arraste o cenário para girar. Use dois dedos para mover e ampliar.</span
+        >
+        <button id="undo" hidden>Desfazer</button>
+        <span id="saveState">Prática salva neste navegador</span>
+        <span id="fps" aria-hidden="true">FPS: --</span>
+      </footer>
+      <div id="toast" role="alert" hidden></div>
+      <div id="modal" class="modal-backdrop" hidden></div>
+      <div id="tooltip" hidden></div>
+    </main>
+    <script src="model.js"></script>
+    <script src="physical-model.js"></script>
+    <script src="progress.js"></script>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

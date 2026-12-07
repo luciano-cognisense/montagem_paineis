@@ -20,7 +20,7 @@ A sessão imersiva, o conforto e o desempenho ainda precisam de validação em u
 
 ## Verificações
 
-Requer Node.js. Execute `node test-model.cjs`, `node test-physical.cjs`, `node test-industrial.cjs`, `node test-guidance.cjs`, `node test-cable-trace.cjs`, `node test-drag-model.cjs` e `node test-vr.cjs`.
+Requer Node.js. Execute `node test-progress.cjs`, `node test-model.cjs`, `node test-physical.cjs`, `node test-industrial.cjs`, `node test-guidance.cjs`, `node test-cable-trace.cjs`, `node test-drag-model.cjs` e `node test-vr.cjs`.
 
 O progresso é salvo no navegador e não acompanha o usuário entre dispositivos. O laboratório é um recorte didático: as geometrias e os movimentos simplificados não representam certificação ou dimensionamento de um painel físico.
 
@@ -29,3 +29,11 @@ O progresso é salvo no navegador e não acompanha o usuário entre dispositivos
 Versão com VR publicada a partir do commit `6a4a890c86246da7fa2bfe575600c19dea7a1878` do projeto original. O simulador 2D permanece separado.
 
 Three.js e seus componentes mantêm a licença em `dist/vendor/THREE-LICENSE.txt`.
+
+## Versão 1.1.0 · interface e ambiente
+
+- **Código legível:** `dist/*.js`, `dist/*.css` e `dist/index.html` formatados com Prettier (`.prettierrc.json`). A interface nova está em módulos próprios: `ui.js` (objetivo, tutorial, conclusão, avisos, FPS), `progress.js` (etapas, subetapas e contagens, com `test-progress.cjs`) e `environment.js` (oficina 3D).
+- **Identidade visual:** `theme.css` aplica a identidade do laboratório de inversores (barra azul, menu lateral escuro com ícones, destaque ciano, modais cinza, rodapé com versão e FPS) por cima de `style.css`.
+- **Interface:** menu lateral (Ementa, Material técnico, Verificar etapa, Alternar visão, Dica, Tutorial, Registro, Reiniciar), aba de objetivo recolhível com subetapas e contagem, tutorial em seis páginas (abre na primeira visita), tela de conclusão com resumo, avisos de erro sobre a cena.
+- **Ambiente 3D:** sala com piso, paredes, teto com vigas e luminárias, janelas, quadro, armários, mesas com computadores e demarcação de segurança. Não é construído no modo de compatibilidade (SVG).
+- **Pendências conhecidas:** o FPS e o desempenho em celular e Meta Quest ainda precisam de medição em aparelho real; `style.css` mantém regras antigas que o `theme.css` sobrepõe.
