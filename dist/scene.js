@@ -4,7 +4,7 @@ import { SVGRenderer, SVGObject } from './vendor/SVGRenderer.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { buildWorkshop } from './environment.js';
 import { CWC, RW17, buildWegModel } from './weg-models.js';
-import { GCX_FLANGE, GCX_BLOCK, GCX_HEAD, GCX_PILOT, GCX_LAMP, DNT12, PSB24 } from './ad-models.js';
+import { GCX_FLANGE, GCX_BLOCK, GCX_HEAD, GCX_PILOT, GCX_LAMP, DNT12, PSB24, BFC0 } from './ad-models.js';
 let fallbackMode = false;
 const matCache = new Map(),
   texCache = new Map();
@@ -794,11 +794,21 @@ export class LabScene {
     );
     const latch = box(g, 0, -0.247, 0.13, 0.1, 0.035, 0.08, r.lock ? '#4e9f87' : '#b59866');
     latch.userData.action = { kind: 'mount', id, op: 'latch' };
-    /* Bloco frontal de contatos auxiliares BFC0 (2º contato NA: 23-24). */
-    box(g, 0.23, 0, 0.01, 0.1, 0.38, 0.14, '#243947');
-    label(g, 'BFC0 · 1 NA', 0.23, 0, 0.087, 0.09, 0.04);
-    this.terminal(g, 'K23', 0.23, 0.18, 0.1);
-    this.terminal(g, 'K24', 0.23, -0.18, 0.1);
+    /* Bloco frontal de contatos auxiliares BFC0-11 (STEP do AutomationDirect), encaixado no centro da face do contator. */
+    if (fallbackMode) {
+      box(g, 0.23, 0, 0.01, 0.1, 0.38, 0.14, '#243947');
+      label(g, 'BFC0 · 1 NA', 0.23, 0, 0.087, 0.09, 0.04);
+      this.terminal(g, 'K23', 0.23, 0.18, 0.1);
+      this.terminal(g, 'K24', 0.23, -0.18, 0.1);
+    } else {
+      const b = buildWegModel(T, BFC0, c => mat(c, 0, 0.5));
+      b.scale.set(0.0066, 0.0066, 0.0034);
+      b.position.z = 0.0927;
+      g.add(b);
+      label(g, 'BFC0-11', 0, 0, 0.16, 0.14, 0.028);
+      this.terminal(g, 'K23', -0.086, 0.06, 0.158, null, 'ghost');
+      this.terminal(g, 'K24', -0.086, -0.06, 0.158, null, 'ghost');
+    }
   }
   /* Relé de sobrecarga WEG RW17-1D3 (modelo CAD oficial), encaixado direto nos bornes inferiores do contator. */
   ftModel(g, id, r) {
