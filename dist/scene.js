@@ -3,6 +3,8 @@ import * as T from 'three';
 import { SVGRenderer, SVGObject } from './vendor/SVGRenderer.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { buildWorkshop } from './environment.js';
+import { CWC, RW17, buildWegModel } from './weg-models.js';
+import { GCX_FLANGE, GCX_BLOCK, GCX_HEAD, GCX_PILOT, GCX_LAMP, DNT12, PSB24 } from './ad-models.js';
 let fallbackMode = false;
 const matCache = new Map(),
   texCache = new Map();
@@ -407,6 +409,16 @@ export class LabScene {
 
   makeSupply() {
     const p = this.scene;
+    if (!fallbackMode) {
+      /* Fonte Rhino PSB24-060S (STEP do AutomationDirect) fixada no trilho DIN superior. */
+      const m = buildWegModel(T, PSB24, (c, role) => mat(c, role === 'metal' ? 0.6 : 0, 0.5));
+      m.scale.set(0.0036, 0.0036, 0.0014);
+      m.position.set(-0.95, 2.08, 0.012);
+      p.add(m);
+      label(p, 'PS1', -0.95, 1.9, 0.192, 0.1, 0.03);
+      label(p, '24 Vcc', -0.95, 1.865, 0.192, 0.1, 0.026);
+      return;
+    }
     box(p, -0.95, 1.94, 0.09, 0.29, 0.43, 0.17, '#acbecb', 0.6);
     box(p, -0.95, 1.94, 0.18, 0.26, 0.4, 0.02, '#d6e0e7', 0.4);
     for (let i = 0; i < 9; i++) box(p, -1.055 + i * 0.026, 1.98, 0.194, 0.009, 0.2, 0.005, '#4e697c');
@@ -428,27 +440,40 @@ export class LabScene {
   makeLamps() {
     this.lampMeshes = [];
     for (const [i, x] of [-1.14, -0.75, -0.36].entries()) {
-      cyl(this.door, x, 0.56, 0.044, 0.073, 0.046, '#738c9c', 'z', 0.8);
-      const mesh = cyl(
-        this.door,
-        x,
-        0.56,
-        0.076,
-        0.058,
-        0.035,
-        ['#b9d7c5', '#4da479', '#b79a51'][i],
-        'z',
-        0.1,
-      );
-      mesh.material = new T.MeshStandardMaterial({
-        color: ['#c8dfd4', '#218155', '#b59649'][i],
-        roughness: 0.28,
-        emissive: '#000000',
-        emissiveIntensity: 0,
-      });
+      const tint = ['#c8dfd4', '#218155', '#b59649'][i];
+      let mesh;
+      if (fallbackMode) {
+        cyl(this.door, x, 0.56, 0.044, 0.073, 0.046, '#738c9c', 'z', 0.8);
+        mesh = cyl(this.door, x, 0.56, 0.076, 0.058, 0.035, ['#b9d7c5', '#4da479', '#b79a51'][i], 'z', 0.1);
+        mesh.material = new T.MeshStandardMaterial({
+          color: tint,
+          roughness: 0.28,
+          emissive: '#000000',
+          emissiveIntensity: 0,
+        });
+        box(this.door, x, 0.56, -0.069, 0.1, 0.13, 0.09, '#2b4351');
+      } else {
+        /* Sinaleiro: cabeça e suporte de lâmpada derivados do STEP GCX3201-24 (AutomationDirect). */
+        const lensMat = new T.MeshStandardMaterial({
+          color: tint,
+          roughness: 0.28,
+          emissive: '#000000',
+          emissiveIntensity: 0,
+        });
+        const head = buildWegModel(T, GCX_PILOT, (c, role) =>
+          role === 'lens' ? lensMat : mat(role === 'head' ? tint : c, 0, 0.35),
+        );
+        const base = buildWegModel(T, GCX_FLANGE, c => mat(c, 0, 0.55));
+        const lamp = buildWegModel(T, GCX_LAMP, c => mat(c, 0, 0.55));
+        for (const m of [head, base, lamp]) {
+          m.scale.set(0.0066, 0.0066, 0.0045);
+          m.position.set(x, 0.56, -0.0225);
+          this.door.add(m);
+        }
+        mesh = head.children.find(c => c.material === lensMat);
+      }
       this.lampMeshes.push(mesh);
       label(this.door, 'H' + (i + 1), x, 0.7, 0.031, 0.12, 0.04);
-      box(this.door, x, 0.56, -0.069, 0.1, 0.13, 0.09, '#2b4351');
     }
   }
   resize() {
@@ -538,12 +563,12 @@ export class LabScene {
     this.camera.position.sub(this.controls.target).multiplyScalar(f).add(this.controls.target);
     this.controls.update();
   }
-  terminal(parent, id, x, y, z, owner = null) {
+  terminal(parent, id, x, y, z, owner = null, bare = false) {
     const pushin = /^X[1-4]_/.test(id);
     const g = new T.Group();
     g.position.set(x, y, z);
     parent.add(g);
-    box(g, 0, 0, 0, 0.055, 0.077, 0.035, '#293f4d');
+    if (!bare) box(g, 0, 0, 0, 0.055, 0.077, 0.035, '#293f4d');
     if (pushin) {
       const release = box(g, 0, 0.014, 0.024, 0.025, 0.018, 0.008, '#e48c30');
       release.userData.action = { kind: 'terminal', id };
@@ -585,89 +610,48 @@ export class LabScene {
     this.hosts[id] = g;
     if (/^X[1-4]$/.test(id)) {
       const colors = { X1: '#b75945', X2: '#468bb3', X3: '#aab3b6', X4: '#aab3b6' };
-      box(g, 0, 0, 0, 0.22, 0.21, 0.12, colors[id]);
-      box(g, 0, 0, 0.065, 0.2, 0.19, 0.014, '#d2d8d3');
+      if (fallbackMode) {
+        box(g, 0, 0, 0, 0.22, 0.21, 0.12, colors[id]);
+        box(g, 0, 0, 0.065, 0.2, 0.19, 0.014, '#d2d8d3');
+      } else {
+        /* Três blocos DINnector DN-T12-A (STEP do AutomationDirect), cada um com duas entradas de condutor. */
+        for (let k = 0; k < 3; k++) {
+          const m = buildWegModel(T, DNT12, (c, role) => mat(role === 'body' ? colors[id] : c, 0, 0.5));
+          m.scale.set(0.0125, 0.0062, 0.0034);
+          m.position.set((k - 1) * 0.068, 0, -0.045);
+          g.add(m);
+        }
+      }
       for (let i = 0; i < 6; i++)
-        this.terminal(g, id + '_' + i, -0.068 + (i % 3) * 0.068, i < 3 ? 0.053 : -0.038, 0.09);
-      const latch = box(g, 0, -0.13, 0.045, 0.075, 0.025, 0.055, r.lock ? '#4e9f87' : '#b59866');
+        this.terminal(
+          g,
+          id + '_' + i,
+          -0.068 + (i % 3) * 0.068,
+          fallbackMode ? (i < 3 ? 0.053 : -0.038) : i < 3 ? 0.1 : -0.1,
+          fallbackMode ? 0.09 : 0.085,
+          null,
+          !fallbackMode,
+        );
+      const latchY = fallbackMode ? -0.13 : -0.175;
+      const latch = box(g, 0, latchY, 0.045, 0.075, 0.025, 0.055, r.lock ? '#4e9f87' : '#b59866');
       latch.userData.action = { kind: 'mount', id, op: 'latch' };
       label(
         g,
         id === 'X1' ? '+24 V' : id === 'X2' ? '0 V' : id === 'X3' ? '96 / RAMOS' : 'A1 / RAMOS',
         0,
-        0.16,
+        fallbackMode ? 0.16 : 0.2,
         0.06,
         0.19,
         0.038,
       );
     } else if (id === 'KM1') {
-      box(g, 0, 0, 0, 0.3, 0.43, 0.18, '#243541');
-      box(g, 0, 0, 0.098, 0.27, 0.38, 0.025, '#d0d1c8');
-      for (const side of [-1, 1])
-        for (let i = 0; i < 7; i++)
-          box(g, side * 0.153, -0.12 + i * 0.04, 0.015, 0.006, 0.016, 0.1, '#101b22');
-      /* Polos de potência: L1/L3/L5 em cima e T1/T2/T3 embaixo (6 bornes, 3 polos), sem uso neste comando. */
-      [
-        ['1/L1', '3/L2', '5/L3', 0.155],
-        ['2/T1', '4/T2', '6/T3', -0.155],
-      ].forEach(([a, b, c, yy]) =>
-        [a, b, c].forEach((n, i) => {
-          const x = -0.1 + i * 0.062;
-          box(g, x, yy, 0.108, 0.04, 0.05, 0.03, '#161f26');
-          screw(g, x, yy, 0.126, null, false, 0.016);
-          label(g, n, x, yy + (yy > 0 ? 0.04 : -0.04), 0.12, 0.05, 0.022, '#243541', '#cbd2d6');
-        }),
-      );
-      label(g, 'CWC', -0.055, 0.085, 0.115, 0.12, 0.04, '#36566f', '#d0d1c8');
-      label(g, '24 Vcc', -0.04, -0.075, 0.116, 0.16, 0.035, '#375a70', '#d0d1c8');
-      box(g, 0.065, 0.015, 0.125, 0.065, 0.07, 0.024, '#445f74');
-      box(g, 0.065, 0.015, 0.141, 0.037, 0.04, 0.009, this.state.k ? '#cad8b9' : '#273e50');
-      const latch = box(g, 0, -0.247, 0.13, 0.1, 0.035, 0.08, r.lock ? '#4e9f87' : '#b59866');
-      latch.userData.action = { kind: 'mount', id, op: 'latch' };
-      box(g, 0.23, 0, 0.01, 0.1, 0.38, 0.14, '#243947');
-      label(g, '1 NA', 0.23, 0, 0.087, 0.078, 0.04);
-      this.terminal(g, 'A1', 0.125, 0.18, 0.12);
-      this.terminal(g, 'A2', 0.125, -0.18, 0.12);
-      this.terminal(g, 'K13', 0.06, 0.18, 0.12);
-      this.terminal(g, 'K14', 0.06, -0.18, 0.12);
-      this.terminal(g, 'K23', 0.23, 0.18, 0.1);
-      this.terminal(g, 'K24', 0.23, -0.18, 0.1);
-      for (let i = 0; i < 3; i++)
-        box(g, -0.11 + i * 0.065, -0.245, 0.02, 0.013, 0.07, 0.026, '#a28c70', 0.65);
+      if (fallbackMode) this.kmSimple(g, id, r);
+      else this.kmModel(g, id, r);
     } else if (id === 'FT1') {
-      box(g, 0, 0, 0, 0.31, 0.29, 0.17, '#263b4b');
-      box(g, 0, 0, 0.094, 0.28, 0.26, 0.025, '#cbcfc7');
-      for (let i = 0; i < 9; i++) {
-        const angle = (i * Math.PI * 2) / 9;
-        box(
-          g,
-          0.082 + Math.sin(angle) * 0.049,
-          0.01 + Math.cos(angle) * 0.049,
-          0.113,
-          0.004,
-          0.007,
-          0.005,
-          '#4a5457',
-        );
-      }
-      label(g, 'RW17', 0, 0.09, 0.111, 0.22, 0.035, '#335773', '#b2c4d4');
-      box(g, -0.085, 0.015, 0.117, 0.035, 0.035, 0.025, '#ab4439');
-      box(g, -0.03, 0.015, 0.117, 0.035, 0.035, 0.025, '#347ca9');
-      cyl(g, 0.082, 0.01, 0.12, 0.037, 0.015, '#d6e0e6');
-      box(g, 0.083, 0.018, 0.131, 0.006, 0.032, 0.005, '#3b5c70');
-      label(g, '1,68 A', 0.08, -0.054, 0.114, 0.09, 0.026);
-      for (let i = 0; i < 3; i++) {
-        const x = -0.105 + i * 0.105;
-        box(g, x, 0.18, 0.015, 0.014, 0.08, 0.025, '#a58a69', 0.7);
-        screw(g, x, 0.14, 0.15, { kind: 'mount', id, op: 'screw', index: i }, !!r.screws?.[i]);
-        screw(g, x, -0.105, 0.12, null);
-      }
-      this.terminal(g, 'F95', -0.195, 0.045, 0.08);
-      this.terminal(g, 'F96', -0.195, -0.1, 0.08);
-      this.terminal(g, 'F97', 0.195, 0.045, 0.08);
-      this.terminal(g, 'F98', 0.195, -0.1, 0.08);
+      if (fallbackMode) this.ftSimple(g, id, r);
+      else this.ftModel(g, id, r);
     } else {
-      cyl(g, 0, 0, 0, 0.043, 0.08, '#698391');
+      if (fallbackMode) cyl(g, 0, 0, 0, 0.043, 0.08, '#698391');
       if (r.flange) this.flangeModel(g, id, r);
       if (r.block) this.blockModel(g, id, r);
     }
@@ -675,7 +659,7 @@ export class LabScene {
       g,
       r.label || 'Etiqueta',
       0,
-      id === 'FT1' ? -0.22 : id === 'KM1' ? 0.285 : id.startsWith('X') ? -0.18 : -0.18,
+      id === 'FT1' ? -0.22 : id === 'KM1' ? 0.285 : id.startsWith('X') && !fallbackMode ? -0.225 : -0.18,
       0.12,
       0.16,
       0.038,
@@ -683,13 +667,164 @@ export class LabScene {
     sticker.userData.action = { kind: 'mount', id, op: 'label' };
     return g;
   }
+  kmSimple(g, id, r) {
+    box(g, 0, 0, 0, 0.3, 0.43, 0.18, '#243541');
+    box(g, 0, 0, 0.098, 0.27, 0.38, 0.025, '#d0d1c8');
+    for (const side of [-1, 1])
+      for (let i = 0; i < 7; i++) box(g, side * 0.153, -0.12 + i * 0.04, 0.015, 0.006, 0.016, 0.1, '#101b22');
+    /* Polos de potência: L1/L3/L5 em cima e T1/T2/T3 embaixo (6 bornes, 3 polos), sem uso neste comando. */
+    [
+      ['1/L1', '3/L2', '5/L3', 0.155],
+      ['2/T1', '4/T2', '6/T3', -0.155],
+    ].forEach(([a, b, c, yy]) =>
+      [a, b, c].forEach((n, i) => {
+        const x = -0.1 + i * 0.062;
+        box(g, x, yy, 0.108, 0.04, 0.05, 0.03, '#161f26');
+        screw(g, x, yy, 0.126, null, false, 0.016);
+        label(g, n, x, yy + (yy > 0 ? 0.04 : -0.04), 0.12, 0.05, 0.022, '#243541', '#cbd2d6');
+      }),
+    );
+    label(g, 'CWC', -0.055, 0.085, 0.115, 0.12, 0.04, '#36566f', '#d0d1c8');
+    label(g, '24 Vcc', -0.04, -0.075, 0.116, 0.16, 0.035, '#375a70', '#d0d1c8');
+    box(g, 0.065, 0.015, 0.125, 0.065, 0.07, 0.024, '#445f74');
+    box(g, 0.065, 0.015, 0.141, 0.037, 0.04, 0.009, this.state.k ? '#cad8b9' : '#273e50');
+    const latch = box(g, 0, -0.247, 0.13, 0.1, 0.035, 0.08, r.lock ? '#4e9f87' : '#b59866');
+    latch.userData.action = { kind: 'mount', id, op: 'latch' };
+    box(g, 0.23, 0, 0.01, 0.1, 0.38, 0.14, '#243947');
+    label(g, '1 NA', 0.23, 0, 0.087, 0.078, 0.04);
+    this.terminal(g, 'A1', 0.125, 0.18, 0.12);
+    this.terminal(g, 'A2', 0.125, -0.18, 0.12);
+    this.terminal(g, 'K13', 0.06, 0.18, 0.12);
+    this.terminal(g, 'K14', 0.06, -0.18, 0.12);
+    this.terminal(g, 'K23', 0.23, 0.18, 0.1);
+    this.terminal(g, 'K24', 0.23, -0.18, 0.1);
+    for (let i = 0; i < 3; i++) box(g, -0.11 + i * 0.065, -0.245, 0.02, 0.013, 0.07, 0.026, '#a28c70', 0.65);
+  }
+  ftSimple(g, id, r) {
+    box(g, 0, 0, 0, 0.31, 0.29, 0.17, '#263b4b');
+    box(g, 0, 0, 0.094, 0.28, 0.26, 0.025, '#cbcfc7');
+    for (let i = 0; i < 9; i++) {
+      const angle = (i * Math.PI * 2) / 9;
+      box(
+        g,
+        0.082 + Math.sin(angle) * 0.049,
+        0.01 + Math.cos(angle) * 0.049,
+        0.113,
+        0.004,
+        0.007,
+        0.005,
+        '#4a5457',
+      );
+    }
+    label(g, 'RW17', 0, 0.09, 0.111, 0.22, 0.035, '#335773', '#b2c4d4');
+    box(g, -0.085, 0.015, 0.117, 0.035, 0.035, 0.025, '#ab4439');
+    box(g, -0.03, 0.015, 0.117, 0.035, 0.035, 0.025, '#347ca9');
+    cyl(g, 0.082, 0.01, 0.12, 0.037, 0.015, '#d6e0e6');
+    box(g, 0.083, 0.018, 0.131, 0.006, 0.032, 0.005, '#3b5c70');
+    label(g, '1,68 A', 0.08, -0.054, 0.114, 0.09, 0.026);
+    for (let i = 0; i < 3; i++) {
+      const x = -0.105 + i * 0.105;
+      box(g, x, 0.18, 0.015, 0.014, 0.08, 0.025, '#a58a69', 0.7);
+      screw(g, x, 0.14, 0.15, { kind: 'mount', id, op: 'screw', index: i }, !!r.screws?.[i]);
+      screw(g, x, -0.105, 0.12, null);
+    }
+    this.terminal(g, 'F95', -0.195, 0.045, 0.08);
+    this.terminal(g, 'F96', -0.195, -0.1, 0.08);
+    this.terminal(g, 'F97', 0.195, 0.045, 0.08);
+    this.terminal(g, 'F98', 0.195, -0.1, 0.08);
+  }
+  /* Contator WEG CWC (modelo CAD oficial). Bornes conforme o folheto WEG 50098600, vista frontal:
+     cima 1/L1 3/L2 5/L3 13NO A1+ · baixo 2/T1 4/T2 6/T3 14NO A2−. */
+  kmModel(g, id, r) {
+    const m = buildWegModel(T, CWC, c => mat(c, 0, 0.55));
+    m.scale.set(0.0066, 0.0066, 0.0034);
+    m.position.z = -0.074;
+    g.add(m);
+    const col = i => (-16.9 + i * 8.6) * 0.0066,
+      row = 0.1195,
+      zf = 0.1;
+    const names = [
+      ['1/L1', '3/L2', '5/L3', '13', 'A1'],
+      ['2/T1', '4/T2', '6/T3', '14', 'A2'],
+    ];
+    names.forEach((line, k) =>
+      line.forEach((n, i) => {
+        if (n === 'A1' || n === 'A2' || n === '13' || n === '14') {
+          this.terminal(g, n === '13' ? 'K13' : n === '14' ? 'K14' : n, col(i), k ? -row : row, zf);
+        }
+        label(g, n, col(i), (k ? -1 : 1) * (row + 0.062), 0.095, 0.05, 0.022, '#243541', '#cbd2d6');
+      }),
+    );
+    const latch = box(g, 0, -0.247, 0.13, 0.1, 0.035, 0.08, r.lock ? '#4e9f87' : '#b59866');
+    latch.userData.action = { kind: 'mount', id, op: 'latch' };
+    /* Bloco frontal de contatos auxiliares BFC0 (2º contato NA: 23-24). */
+    box(g, 0.23, 0, 0.01, 0.1, 0.38, 0.14, '#243947');
+    label(g, 'BFC0 · 1 NA', 0.23, 0, 0.087, 0.09, 0.04);
+    this.terminal(g, 'K23', 0.23, 0.18, 0.1);
+    this.terminal(g, 'K24', 0.23, -0.18, 0.1);
+  }
+  /* Relé de sobrecarga WEG RW17-1D3 (modelo CAD oficial), encaixado direto nos bornes inferiores do contator. */
+  ftModel(g, id, r) {
+    const m = buildWegModel(T, RW17, c => mat(c, 0, 0.55));
+    m.scale.set(0.0066, 0.0066, 0.0034);
+    m.position.set(-0.009, 0.021, 0.113);
+    g.add(m);
+    const sx = 0.0066,
+      sy = 0.0066;
+    const x = mm => mm * sx - 0.009;
+    [
+      ['F95', -17.3],
+      ['F96', -6],
+      ['F97', 5.7],
+      ['F98', 16.7],
+    ].forEach(([n, mm]) => this.terminal(g, n, x(mm), -4.1 * sy + 0.021, 0.2));
+    for (let i = 0; i < 3; i++) {
+      const xs = [-16.7, 0.3, 16.4][i] * sx - 0.009;
+      screw(
+        g,
+        xs,
+        -12.7 * sy + 0.021,
+        0.2,
+        { kind: 'mount', id, op: 'screw', index: i },
+        !!r.screws?.[i],
+        0.02,
+      );
+    }
+  }
   flangeModel(g, id, r) {
+    if (!fallbackMode) {
+      /* Base e travas da botoeira GCX (STEP GCX3101); o modelo está no referencial frontal, então gira 180°. */
+      const m = buildWegModel(T, GCX_FLANGE, (c, role) => mat(c, role === 'latch' ? 0.6 : 0, 0.55));
+      m.scale.set(0.0066, 0.0066, 0.0055);
+      m.rotation.y = Math.PI;
+      m.position.z = -0.0325;
+      g.add(m);
+      screw(g, 0.065, 0.09, 0.034, { kind: 'mount', id, op: 'screw', index: 0 }, !!r.screws?.[0]);
+      screw(g, 0.065, -0.09, 0.034, { kind: 'mount', id, op: 'screw', index: 1 }, !!r.screws?.[1]);
+      return;
+    }
     box(g, 0, 0, 0.037, 0.14, 0.21, 0.05, '#253947');
     cyl(g, 0, 0, 0.067, 0.04, 0.012, '#6e8697');
     screw(g, -0.045, 0.075, 0.072, { kind: 'mount', id, op: 'screw', index: 0 }, !!r.screws?.[0]);
     screw(g, 0.045, -0.075, 0.072, { kind: 'mount', id, op: 'screw', index: 1 }, !!r.screws?.[1]);
   }
   blockModel(g, id, r) {
+    if (!fallbackMode) {
+      /* Bloco de contato (STEP GCX3101) encaixado atrás da base; NF/NA indicado por faixa colorida e rótulo. */
+      const m = buildWegModel(T, GCX_BLOCK, c => mat(c, 0, 0.55));
+      m.scale.set(0.0066, 0.0066, 0.0055);
+      m.rotation.y = Math.PI;
+      m.position.z = -0.0325;
+      m.userData.action = { kind: 'mount', id, op: r.snapped ? 'pull' : 'snap' };
+      g.add(m);
+      box(g, -0.02, 0, 0.176, 0.03, 0.05, 0.006, r.block === 'NF' ? '#b43e36' : '#36886b');
+      label(g, r.block, -0.05, 0.1, 0.18, 0.05, 0.028, '#dce7ec', '#273a47');
+      if (this.state.installed.includes(id)) {
+        this.terminal(g, id === 'S0' ? 'STOP1' : 'START3', -0.05, 0.075, 0.19);
+        this.terminal(g, id === 'S0' ? 'STOP2' : 'START4', -0.05, -0.075, 0.19);
+      }
+      return;
+    }
     const b = box(g, 0, 0, 0.103, 0.047, 0.19, 0.08, '#273a47');
     b.userData.action = { kind: 'mount', id, op: r.snapped ? 'pull' : 'snap' };
     box(g, 0.032, 0, 0.115, 0.02, 0.025, 0.025, r.block === 'NF' ? '#b43e36' : '#36886b');
@@ -704,6 +839,27 @@ export class LabScene {
 
   buttonFront(id, r, parent = this.doorParts, x = id === 'S0' ? -1.02 : -0.49, y = -0.37) {
     if (!r?.body) return;
+    if (!fallbackMode) {
+      /* Atuador da botoeira GCX (STEP GCX3101); o plano da porta fica em z = -0.0225 (face traseira). */
+      const m = buildWegModel(T, GCX_HEAD, (c, role) =>
+        mat(role === 'head' ? (id === 'S0' ? '#b9372f' : '#2f8f64') : c, 0, 0.35),
+      );
+      m.scale.set(0.0066, 0.0066, 0.0055);
+      m.position.set(x, y, -0.0225);
+      m.userData.action = { kind: 'button', id };
+      parent.add(m);
+      const zt = -0.0225 + 19.2 * 0.0055 + 0.002;
+      const marks =
+        id === 'S0'
+          ? [
+              cyl(parent, x, y, zt, 0.022, 0.004, '#f4f4f4', 'z', 0.1),
+              cyl(parent, x, y, zt + 0.002, 0.014, 0.004, '#a93d37', 'z', 0.1),
+            ]
+          : [box(parent, x, y, zt, 0.012, 0.045, 0.004, '#f4f4f4')];
+      marks.forEach(mk => (mk.userData.action = { kind: 'button', id }));
+      label(parent, id, x, y - 0.19, 0.027, 0.11, 0.035);
+      return;
+    }
     const face = cyl(parent, x, y, 0.055, 0.077, 0.045, '#8ba1b0', 'z', 0.8);
     const b = cyl(parent, x, y, 0.085, 0.061, 0.04, id === 'S0' ? '#a93d37' : '#297955', 'z', 0.1);
     b.userData.action = { kind: 'button', id };
@@ -756,7 +912,7 @@ export class LabScene {
     this.terminal(p, 'N', -0.82, 1.63, 0.2);
     for (let i = 0; i < 3; i++) {
       const g = new T.Group();
-      g.position.set([-1.14, -0.75, -0.36][i], 0.56, -0.13);
+      g.position.set([-1.14, -0.75, -0.36][i], 0.56, fallbackMode ? -0.13 : -0.18);
       g.rotation.y = Math.PI;
       this.doorParts.add(g);
       this.terminal(g, 'H' + (i + 1) + 'p', -0.043, -0.015, 0);

@@ -36,6 +36,20 @@ Versão com VR publicada a partir do commit `6a4a890c86246da7fa2bfe575600c19dea7
 
 Three.js e seus componentes mantêm a licença em `dist/vendor/THREE-LICENSE.txt`.
 
+## Versão 1.4.0 · botoeiras, sinaleiros, bornes e fonte com geometria real
+
+- Geometria derivada dos arquivos STEP do AutomationDirect (`dist/ad-models.js`): botoeiras S0/S1 (base, bloco de contato e atuador do **GCX3101/GCX3102**), sinaleiros H1 a H3 (cabeça e suporte do **GCX3201-24**), bornes X1 a X4 (três blocos **DINnector DN-T12-A** cada) e fonte PS1 (**Rhino PSB24-060S**). No modo de compatibilidade (SVG) continuam os modelos procedurais.
+- Os STEP do contator **CWC016-01-30V24** e do relé **RW17-1D3** têm a mesma geometria dos modelos WEG já usados; o código do relé passou a ser 1D3 (conforme o catálogo).
+- **A confirmar:** o laboratório pode usar a linha WEG CSW (botoeiras e sinaleiros) e outra fonte; os modelos GCX/PSB são aproximações. O DN-T12-A é de parafuso, enquanto a lógica dos bornes X continua tratando-os como push-in. O CWC016-01-30V24 tem bobina de 208-240 Vca e 1 NF interno; o lab simula bobina de 24 Vcc e selo por NA.
+- Antes de publicar, confirme os termos de uso dos arquivos CAD (WEG e AutomationDirect).
+
+## Versão 1.3.0 · modelos 3D reais da WEG
+
+- O contator **CWC07...16** e o relé de sobrecarga **RW17-1D3** usam geometria derivada dos arquivos CAD oficiais da WEG (IGES), simplificada para a web em `dist/weg-models.js`. No modo de compatibilidade (SVG) continuam os modelos procedurais simples.
+- O RW17 aparece encaixado direto nos bornes inferiores do contator, como no produto real.
+- Bornes do contator conforme o folheto WEG 50098600: 1/L1, 3/L2, 5/L3, 13NO, A1+ em cima e 2/T1, 4/T2, 6/T3, 14NO, A2− embaixo. Os bornes 95-98 do relé e o bloco frontal BFC0 (2º contato NA) continuam **a confirmar** no produto físico.
+- Antes de publicar, confirme os termos de uso dos arquivos CAD da WEG.
+
 ## Versão 1.2.0 · ângulos, cores, miniaturas e esquema
 
 - **Alternar visão** abre a lista de ângulos (o atual fica destacado) e Abrir/Fechar porta; a barra de câmera foi removida.
