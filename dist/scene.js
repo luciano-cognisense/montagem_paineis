@@ -6,6 +6,14 @@ import { buildWorkshop } from './environment.js';
 import { CWC, RW17, buildWegModel } from './weg-models.js';
 import { GCX_FLANGE, GCX_BLOCK, GCX_HEAD, GCX_PILOT, GCX_LAMP, DNT12, PSB24, BFC0 } from './ad-models.js';
 let fallbackMode = false;
+/* Profundidade em escala real: os CAD têm a profundidade na mesma escala de largura e altura (0,0066/mm). Cada grupo cresce em z a partir da traseira apoiada no trilho. */
+const DEPTH_FIT = {
+  KM1: { k: 1.94, z: 0.2146 },
+  FT1: { k: 1.94, z: 0.206 },
+  S0: { k: 1.2, z: 0 },
+  S1: { k: 1.2, z: 0 },
+};
+for (const id of ['X1', 'X2', 'X3', 'X4']) DEPTH_FIT[id] = { k: 1.82, z: 0.182 };
 const matCache = new Map(),
   texCache = new Map();
 function mat(color, metalness = 0, roughness = 0.58) {
@@ -322,23 +330,23 @@ export class LabScene {
     const cx = -0.49,
       cy = 1.73;
     box(s, cx, cy, -0.14, 1.53, 2.04, 0.08, '#d0d9df', 0.55);
-    box(s, cx - 0.745, cy, 0.115, 0.055, 2.04, 0.55, '#b3c1cc', 0.6);
-    box(s, cx + 0.745, cy, 0.115, 0.055, 2.04, 0.55, '#a4b6c2', 0.6);
-    box(s, cx, cy + 1.0, 0.115, 1.5, 0.055, 0.55, '#ced8df', 0.6);
-    box(s, cx, cy - 1.0, 0.115, 1.5, 0.055, 0.55, '#aabcc8', 0.6);
+    box(s, cx - 0.745, cy, 0.27, 0.055, 2.04, 0.86, '#b3c1cc', 0.6);
+    box(s, cx + 0.745, cy, 0.27, 0.055, 2.04, 0.86, '#a4b6c2', 0.6);
+    box(s, cx, cy + 1.0, 0.27, 1.5, 0.055, 0.86, '#ced8df', 0.6);
+    box(s, cx, cy - 1.0, 0.27, 1.5, 0.055, 0.86, '#aabcc8', 0.6);
     box(s, cx, cy, -0.075, 1.36, 1.87, 0.025, '#b8c6ce', 0.65);
     for (const x of [-1.08, 0.1]) for (const y of [0.88, 2.56]) screw(s, x, y, -0.045, null, false, 0.022);
     for (const y of [2.08, 0.91]) this.rail(s, -0.5, y, 1.24);
     for (const x of [-1.16, 0.15]) this.duct(s, x, 1.73, 0.075, 1.72);
     for (const y of [2.39, 1.12, 0.83]) this.duct(s, -0.505, y, 1.235, 0.075);
     this.door = new T.Group();
-    this.door.position.set(0.29, 1.73, 0.39);
+    this.door.position.set(0.29, 1.73, 0.7);
     this.door.rotation.y = this.doorAngle;
     s.add(this.door);
     box(this.door, -0.75, 0, 0, 1.48, 2.0, 0.045, '#c3d0da', 0.65);
     for (const x of [-1.46, -0.04]) box(this.door, x, 0, -0.03, 0.025, 1.94, 0.04, '#81959f');
     for (const y of [-0.96, 0.96]) box(this.door, -0.75, y, -0.03, 1.42, 0.025, 0.04, '#81959f');
-    for (const y of [-0.65, 0.65]) cyl(s, 0.29, 1.73 + y, 0.39, 0.035, 0.15, '#849eae', 'y', 0.8);
+    for (const y of [-0.65, 0.65]) cyl(s, 0.29, 1.73 + y, 0.7, 0.035, 0.15, '#849eae', 'y', 0.8);
     for (const z of [0.06, -0.06]) {
       const handle = box(this.door, -1.32, -0.1, z, 0.065, 0.24, 0.06, '#2c414e', 0.3);
       handle.userData.action = { kind: 'door' };
@@ -412,7 +420,7 @@ export class LabScene {
     if (!fallbackMode) {
       /* Fonte Rhino PSB24-060S (STEP do AutomationDirect) fixada no trilho DIN superior. */
       const m = buildWegModel(T, PSB24, (c, role) => mat(c, role === 'metal' ? 0.6 : 0, 0.5));
-      m.scale.set(0.0036, 0.0036, 0.0014);
+      m.scale.set(0.0036, 0.0036, 0.0036);
       m.position.set(-0.95, 2.08, 0.012);
       p.add(m);
       label(p, 'PS1', -0.95, 1.9, 0.192, 0.1, 0.03);
@@ -466,7 +474,7 @@ export class LabScene {
         const base = buildWegModel(T, GCX_FLANGE, c => mat(c, 0, 0.55));
         const lamp = buildWegModel(T, GCX_LAMP, c => mat(c, 0, 0.55));
         for (const m of [head, base, lamp]) {
-          m.scale.set(0.0066, 0.0066, 0.0045);
+          m.scale.set(0.0066, 0.0066, 0.0066);
           m.position.set(x, 0.56, -0.0225);
           this.door.add(m);
         }
@@ -622,6 +630,10 @@ export class LabScene {
   component(parent, id, pos, r) {
     const g = new T.Group();
     g.position.copy(pos);
+    if (!fallbackMode && DEPTH_FIT[id]) {
+      g.scale.z = DEPTH_FIT[id].k;
+      if (pos.z) g.position.z = DEPTH_FIT[id].z;
+    }
     parent.add(g);
     g.userData.action = { kind: 'mount', id, op: 'pull' };
     this.hosts[id] = g;
@@ -921,11 +933,11 @@ export class LabScene {
       const m = buildWegModel(T, GCX_HEAD, (c, role) =>
         mat(role === 'head' ? (id === 'S0' ? '#b9372f' : '#2f8f64') : c, 0, 0.35),
       );
-      m.scale.set(0.0066, 0.0066, 0.0055);
+      m.scale.set(0.0066, 0.0066, 0.0066);
       m.position.set(x, y, -0.0225);
       m.userData.action = { kind: 'button', id };
       parent.add(m);
-      const zt = -0.0225 + 19.2 * 0.0055 + 0.002;
+      const zt = -0.0225 + 19.2 * 0.0066 + 0.002;
       const marks =
         id === 'S0'
           ? [
@@ -989,7 +1001,7 @@ export class LabScene {
     this.terminal(p, 'N', -0.82, 1.63, 0.2);
     for (let i = 0; i < 3; i++) {
       const g = new T.Group();
-      g.position.set([-1.14, -0.75, -0.36][i], 0.56, fallbackMode ? -0.13 : -0.18);
+      g.position.set([-1.14, -0.75, -0.36][i], 0.56, fallbackMode ? -0.13 : -0.25);
       g.rotation.y = Math.PI;
       this.doorParts.add(g);
       this.terminal(g, 'H' + (i + 1) + 'p', -0.043, -0.015, 0);
@@ -1161,7 +1173,7 @@ export class LabScene {
         return [
           new T.Vector3(0.15, 1.12, z),
           new T.Vector3(0.15, 1.06, 0.035),
-          new T.Vector3(0.2, 0.98, 0.235 + Math.sin(this.doorAngle / 2) * 0.2),
+          new T.Vector3(0.2, 0.98, 0.545 + Math.sin(this.doorAngle / 2) * 0.2),
           doorPoint(-0.06, -0.62),
           doorPoint(-0.12, -0.68),
           doorPoint(-0.12, local.y),
@@ -1228,7 +1240,7 @@ export class LabScene {
     const loop = [
       new T.Vector3(0.15, 1.12, 0.035),
       new T.Vector3(0.15, 1.06, 0.035),
-      new T.Vector3(0.2, 0.98, 0.235 + Math.sin(this.doorAngle / 2) * 0.2),
+      new T.Vector3(0.2, 0.98, 0.545 + Math.sin(this.doorAngle / 2) * 0.2),
       end,
     ];
     line(this.wireRoot, loop, '#38494f', 0.024);
