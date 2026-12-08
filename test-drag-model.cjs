@@ -9,6 +9,7 @@ const { pathToFileURL } = require('node:url');
     const files = {
       'cable-trace.js': 'dist/cable-trace.js',
       'environment.js': 'dist/environment.js',
+      'weg-models.js': 'dist/weg-models.js',
       'three.mjs': 'dist/vendor/three.module.js',
       'OrbitControls.mjs': 'dist/vendor/OrbitControls.js',
       'SVGRenderer.mjs': 'dist/vendor/SVGRenderer.js',

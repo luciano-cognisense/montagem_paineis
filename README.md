@@ -36,6 +36,13 @@ Versão com VR publicada a partir do commit `6a4a890c86246da7fa2bfe575600c19dea7
 
 Three.js e seus componentes mantêm a licença em `dist/vendor/THREE-LICENSE.txt`.
 
+## Versão 1.3.0 · modelos 3D reais da WEG
+
+- O contator **CWC07...16** e o relé de sobrecarga **RW17-1D2** usam geometria derivada dos arquivos CAD oficiais da WEG (IGES), simplificada para a web em `dist/weg-models.js`. No modo de compatibilidade (SVG) continuam os modelos procedurais simples.
+- O RW17 aparece encaixado direto nos bornes inferiores do contator, como no produto real.
+- A posição de A1/A2/13/14 nos bornes do contator, os bornes 95-98 do relé e o bloco frontal BFC0 (2º contato NA) estão **a confirmar** com o manual ou o produto físico.
+- Antes de publicar, confirme os termos de uso dos arquivos CAD da WEG.
+
 ## Versão 1.2.0 · ângulos, cores, miniaturas e esquema
 
 - **Alternar visão** abre a lista de ângulos (o atual fica destacado) e Abrir/Fechar porta; a barra de câmera foi removida.

@@ -3,6 +3,7 @@ import * as T from 'three';
 import { SVGRenderer, SVGObject } from './vendor/SVGRenderer.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { buildWorkshop } from './environment.js';
+import { CWC, RW17, buildWegModel } from './weg-models.js';
 let fallbackMode = false;
 const matCache = new Map(),
   texCache = new Map();
@@ -601,71 +602,11 @@ export class LabScene {
         0.038,
       );
     } else if (id === 'KM1') {
-      box(g, 0, 0, 0, 0.3, 0.43, 0.18, '#243541');
-      box(g, 0, 0, 0.098, 0.27, 0.38, 0.025, '#d0d1c8');
-      for (const side of [-1, 1])
-        for (let i = 0; i < 7; i++)
-          box(g, side * 0.153, -0.12 + i * 0.04, 0.015, 0.006, 0.016, 0.1, '#101b22');
-      /* Polos de potência: L1/L3/L5 em cima e T1/T2/T3 embaixo (6 bornes, 3 polos), sem uso neste comando. */
-      [
-        ['1/L1', '3/L2', '5/L3', 0.155],
-        ['2/T1', '4/T2', '6/T3', -0.155],
-      ].forEach(([a, b, c, yy]) =>
-        [a, b, c].forEach((n, i) => {
-          const x = -0.1 + i * 0.062;
-          box(g, x, yy, 0.108, 0.04, 0.05, 0.03, '#161f26');
-          screw(g, x, yy, 0.126, null, false, 0.016);
-          label(g, n, x, yy + (yy > 0 ? 0.04 : -0.04), 0.12, 0.05, 0.022, '#243541', '#cbd2d6');
-        }),
-      );
-      label(g, 'CWC', -0.055, 0.085, 0.115, 0.12, 0.04, '#36566f', '#d0d1c8');
-      label(g, '24 Vcc', -0.04, -0.075, 0.116, 0.16, 0.035, '#375a70', '#d0d1c8');
-      box(g, 0.065, 0.015, 0.125, 0.065, 0.07, 0.024, '#445f74');
-      box(g, 0.065, 0.015, 0.141, 0.037, 0.04, 0.009, this.state.k ? '#cad8b9' : '#273e50');
-      const latch = box(g, 0, -0.247, 0.13, 0.1, 0.035, 0.08, r.lock ? '#4e9f87' : '#b59866');
-      latch.userData.action = { kind: 'mount', id, op: 'latch' };
-      box(g, 0.23, 0, 0.01, 0.1, 0.38, 0.14, '#243947');
-      label(g, '1 NA', 0.23, 0, 0.087, 0.078, 0.04);
-      this.terminal(g, 'A1', 0.125, 0.18, 0.12);
-      this.terminal(g, 'A2', 0.125, -0.18, 0.12);
-      this.terminal(g, 'K13', 0.06, 0.18, 0.12);
-      this.terminal(g, 'K14', 0.06, -0.18, 0.12);
-      this.terminal(g, 'K23', 0.23, 0.18, 0.1);
-      this.terminal(g, 'K24', 0.23, -0.18, 0.1);
-      for (let i = 0; i < 3; i++)
-        box(g, -0.11 + i * 0.065, -0.245, 0.02, 0.013, 0.07, 0.026, '#a28c70', 0.65);
+      if (fallbackMode) this.kmSimple(g, id, r);
+      else this.kmModel(g, id, r);
     } else if (id === 'FT1') {
-      box(g, 0, 0, 0, 0.31, 0.29, 0.17, '#263b4b');
-      box(g, 0, 0, 0.094, 0.28, 0.26, 0.025, '#cbcfc7');
-      for (let i = 0; i < 9; i++) {
-        const angle = (i * Math.PI * 2) / 9;
-        box(
-          g,
-          0.082 + Math.sin(angle) * 0.049,
-          0.01 + Math.cos(angle) * 0.049,
-          0.113,
-          0.004,
-          0.007,
-          0.005,
-          '#4a5457',
-        );
-      }
-      label(g, 'RW17', 0, 0.09, 0.111, 0.22, 0.035, '#335773', '#b2c4d4');
-      box(g, -0.085, 0.015, 0.117, 0.035, 0.035, 0.025, '#ab4439');
-      box(g, -0.03, 0.015, 0.117, 0.035, 0.035, 0.025, '#347ca9');
-      cyl(g, 0.082, 0.01, 0.12, 0.037, 0.015, '#d6e0e6');
-      box(g, 0.083, 0.018, 0.131, 0.006, 0.032, 0.005, '#3b5c70');
-      label(g, '1,68 A', 0.08, -0.054, 0.114, 0.09, 0.026);
-      for (let i = 0; i < 3; i++) {
-        const x = -0.105 + i * 0.105;
-        box(g, x, 0.18, 0.015, 0.014, 0.08, 0.025, '#a58a69', 0.7);
-        screw(g, x, 0.14, 0.15, { kind: 'mount', id, op: 'screw', index: i }, !!r.screws?.[i]);
-        screw(g, x, -0.105, 0.12, null);
-      }
-      this.terminal(g, 'F95', -0.195, 0.045, 0.08);
-      this.terminal(g, 'F96', -0.195, -0.1, 0.08);
-      this.terminal(g, 'F97', 0.195, 0.045, 0.08);
-      this.terminal(g, 'F98', 0.195, -0.1, 0.08);
+      if (fallbackMode) this.ftSimple(g, id, r);
+      else this.ftModel(g, id, r);
     } else {
       cyl(g, 0, 0, 0, 0.043, 0.08, '#698391');
       if (r.flange) this.flangeModel(g, id, r);
@@ -682,6 +623,129 @@ export class LabScene {
     );
     sticker.userData.action = { kind: 'mount', id, op: 'label' };
     return g;
+  }
+  kmSimple(g, id, r) {
+    box(g, 0, 0, 0, 0.3, 0.43, 0.18, '#243541');
+    box(g, 0, 0, 0.098, 0.27, 0.38, 0.025, '#d0d1c8');
+    for (const side of [-1, 1])
+      for (let i = 0; i < 7; i++) box(g, side * 0.153, -0.12 + i * 0.04, 0.015, 0.006, 0.016, 0.1, '#101b22');
+    /* Polos de potência: L1/L3/L5 em cima e T1/T2/T3 embaixo (6 bornes, 3 polos), sem uso neste comando. */
+    [
+      ['1/L1', '3/L2', '5/L3', 0.155],
+      ['2/T1', '4/T2', '6/T3', -0.155],
+    ].forEach(([a, b, c, yy]) =>
+      [a, b, c].forEach((n, i) => {
+        const x = -0.1 + i * 0.062;
+        box(g, x, yy, 0.108, 0.04, 0.05, 0.03, '#161f26');
+        screw(g, x, yy, 0.126, null, false, 0.016);
+        label(g, n, x, yy + (yy > 0 ? 0.04 : -0.04), 0.12, 0.05, 0.022, '#243541', '#cbd2d6');
+      }),
+    );
+    label(g, 'CWC', -0.055, 0.085, 0.115, 0.12, 0.04, '#36566f', '#d0d1c8');
+    label(g, '24 Vcc', -0.04, -0.075, 0.116, 0.16, 0.035, '#375a70', '#d0d1c8');
+    box(g, 0.065, 0.015, 0.125, 0.065, 0.07, 0.024, '#445f74');
+    box(g, 0.065, 0.015, 0.141, 0.037, 0.04, 0.009, this.state.k ? '#cad8b9' : '#273e50');
+    const latch = box(g, 0, -0.247, 0.13, 0.1, 0.035, 0.08, r.lock ? '#4e9f87' : '#b59866');
+    latch.userData.action = { kind: 'mount', id, op: 'latch' };
+    box(g, 0.23, 0, 0.01, 0.1, 0.38, 0.14, '#243947');
+    label(g, '1 NA', 0.23, 0, 0.087, 0.078, 0.04);
+    this.terminal(g, 'A1', 0.125, 0.18, 0.12);
+    this.terminal(g, 'A2', 0.125, -0.18, 0.12);
+    this.terminal(g, 'K13', 0.06, 0.18, 0.12);
+    this.terminal(g, 'K14', 0.06, -0.18, 0.12);
+    this.terminal(g, 'K23', 0.23, 0.18, 0.1);
+    this.terminal(g, 'K24', 0.23, -0.18, 0.1);
+    for (let i = 0; i < 3; i++) box(g, -0.11 + i * 0.065, -0.245, 0.02, 0.013, 0.07, 0.026, '#a28c70', 0.65);
+  }
+  ftSimple(g, id, r) {
+    box(g, 0, 0, 0, 0.31, 0.29, 0.17, '#263b4b');
+    box(g, 0, 0, 0.094, 0.28, 0.26, 0.025, '#cbcfc7');
+    for (let i = 0; i < 9; i++) {
+      const angle = (i * Math.PI * 2) / 9;
+      box(
+        g,
+        0.082 + Math.sin(angle) * 0.049,
+        0.01 + Math.cos(angle) * 0.049,
+        0.113,
+        0.004,
+        0.007,
+        0.005,
+        '#4a5457',
+      );
+    }
+    label(g, 'RW17', 0, 0.09, 0.111, 0.22, 0.035, '#335773', '#b2c4d4');
+    box(g, -0.085, 0.015, 0.117, 0.035, 0.035, 0.025, '#ab4439');
+    box(g, -0.03, 0.015, 0.117, 0.035, 0.035, 0.025, '#347ca9');
+    cyl(g, 0.082, 0.01, 0.12, 0.037, 0.015, '#d6e0e6');
+    box(g, 0.083, 0.018, 0.131, 0.006, 0.032, 0.005, '#3b5c70');
+    label(g, '1,68 A', 0.08, -0.054, 0.114, 0.09, 0.026);
+    for (let i = 0; i < 3; i++) {
+      const x = -0.105 + i * 0.105;
+      box(g, x, 0.18, 0.015, 0.014, 0.08, 0.025, '#a58a69', 0.7);
+      screw(g, x, 0.14, 0.15, { kind: 'mount', id, op: 'screw', index: i }, !!r.screws?.[i]);
+      screw(g, x, -0.105, 0.12, null);
+    }
+    this.terminal(g, 'F95', -0.195, 0.045, 0.08);
+    this.terminal(g, 'F96', -0.195, -0.1, 0.08);
+    this.terminal(g, 'F97', 0.195, 0.045, 0.08);
+    this.terminal(g, 'F98', 0.195, -0.1, 0.08);
+  }
+  /* Contator WEG CWC (modelo CAD oficial). Bornes: 5 colunas × 2 linhas; disposição de A1/A2/13/14 a confirmar. */
+  kmModel(g, id, r) {
+    const m = buildWegModel(T, CWC, c => mat(c, 0, 0.55));
+    m.scale.set(0.0066, 0.0066, 0.0034);
+    m.position.z = -0.074;
+    g.add(m);
+    const col = i => (-17.4 + i * 8.55) * 0.0066,
+      row = 0.1195,
+      zf = 0.1;
+    const names = [
+      ['A1', '13', '1/L1', '3/L2', '5/L3'],
+      ['A2', '14', '2/T1', '4/T2', '6/T3'],
+    ];
+    names.forEach((line, k) =>
+      line.forEach((n, i) => {
+        if (n === 'A1' || n === 'A2' || n === '13' || n === '14') {
+          this.terminal(g, n === '13' ? 'K13' : n === '14' ? 'K14' : n, col(i), k ? -row : row, zf);
+        }
+        label(g, n, col(i), (k ? -1 : 1) * (row + 0.062), 0.095, 0.05, 0.022, '#243541', '#cbd2d6');
+      }),
+    );
+    const latch = box(g, 0, -0.247, 0.13, 0.1, 0.035, 0.08, r.lock ? '#4e9f87' : '#b59866');
+    latch.userData.action = { kind: 'mount', id, op: 'latch' };
+    /* Bloco frontal de contatos auxiliares BFC0 (2º contato NA: 23-24). */
+    box(g, 0.23, 0, 0.01, 0.1, 0.38, 0.14, '#243947');
+    label(g, 'BFC0 · 1 NA', 0.23, 0, 0.087, 0.09, 0.04);
+    this.terminal(g, 'K23', 0.23, 0.18, 0.1);
+    this.terminal(g, 'K24', 0.23, -0.18, 0.1);
+  }
+  /* Relé de sobrecarga WEG RW17-1D2 (modelo CAD oficial), encaixado direto nos bornes inferiores do contator. */
+  ftModel(g, id, r) {
+    const m = buildWegModel(T, RW17, c => mat(c, 0, 0.55));
+    m.scale.set(0.0066, 0.0066, 0.0034);
+    m.position.set(-0.016, 0.021, 0.113);
+    g.add(m);
+    const sx = 0.0066,
+      sy = 0.0066;
+    const x = mm => (mm - 2.4) * sx;
+    [
+      ['F95', -17.3],
+      ['F96', -6],
+      ['F97', 5.7],
+      ['F98', 16.7],
+    ].forEach(([n, mm]) => this.terminal(g, n, x(mm) - 0.016 + 0.016, -4.1 * sy + 0.021, 0.2));
+    for (let i = 0; i < 3; i++) {
+      const xs = [-16.7, 0.3, 16.4][i] * sx - 0.016;
+      screw(
+        g,
+        xs,
+        -12.7 * sy + 0.021,
+        0.2,
+        { kind: 'mount', id, op: 'screw', index: i },
+        !!r.screws?.[i],
+        0.02,
+      );
+    }
   }
   flangeModel(g, id, r) {
     box(g, 0, 0, 0.037, 0.14, 0.21, 0.05, '#253947');
