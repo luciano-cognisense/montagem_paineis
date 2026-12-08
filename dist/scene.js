@@ -580,7 +580,7 @@ export class LabScene {
         hit.userData.driverSeat = true;
         hit.userData.fixed = false;
       }
-      if (bare === 'ghost-label') label(g, id.replace(/^F/, ''), 0, 0.05, 0.02, 0.066, 0.028);
+      if (bare === 'ghost-label') label(g, id.replace(/^F/, ''), 0, 0.048, 0.002, 0.05, 0.022);
       g.userData.action = { kind: 'terminal', id };
       this.terminals[id] = g;
       return g;
@@ -820,23 +820,30 @@ export class LabScene {
     const sx = 0.0066,
       sy = 0.0066;
     const x = mm => mm * sx - 0.009;
+    /* Posições medidas no STEP do RW17-1D3: bornes 95-98 e os três parafusos de potência (rebaixados). */
     [
-      ['F95', -17.3],
-      ['F96', -6],
-      ['F97', 5.7],
-      ['F98', 16.7],
-    ].forEach(([n, mm]) => this.terminal(g, n, x(mm), -4.1 * sy + 0.021, 0.2, null, 'ghost-label'));
+      ['F95', -15.5],
+      ['F96', -5.5],
+      ['F97', 5.5],
+      ['F98', 15.5],
+    ].forEach(([n, mm]) => this.terminal(g, n, x(mm), -5.1 * sy + 0.021, 0.185, null, 'ghost-label'));
     for (let i = 0; i < 3; i++) {
-      const xs = [-16.7, 0.3, 16.4][i] * sx - 0.009;
-      screw(
-        g,
-        xs,
-        -12.7 * sy + 0.021,
-        0.2,
-        { kind: 'mount', id, op: 'screw', index: i },
-        !!r.screws?.[i],
-        0.02,
+      const xs = x([-15, 0, 15][i]),
+        ys = -15.1 * sy + 0.021,
+        fixed = !!r.screws?.[i],
+        action = { kind: 'mount', id, op: 'screw', index: i };
+      const seat = cyl(g, xs, ys, 0.1, 0.03, 0.012, '#000000', 'z', 0);
+      seat.material = new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+      seat.castShadow = false;
+      Object.assign(seat.userData, { action, driverSeat: true, fixed });
+      /* Anel sobre o parafuso real: âmbar = a apertar, verde = apertado. */
+      const ring = new T.Mesh(
+        new T.RingGeometry(0.023, 0.032, 28),
+        new T.MeshBasicMaterial({ color: fixed ? '#3fae93' : '#e0a83a' }),
       );
+      ring.position.set(xs, ys, 0.108);
+      ring.userData.action = action;
+      g.add(ring);
     }
   }
   /* Aba de metal da trava do trilho DIN, com fenda para a chave: recolhida quando travado, puxada para baixo quando solto. */
