@@ -96,7 +96,13 @@ export function buildWegModel(T, data, materialFactory) {
       new T.BufferAttribute(p.wide ? new Uint32Array(dec(p.idx)) : new Uint16Array(dec(p.idx)), 1),
     );
     geo.computeVertexNormals();
-    group.add(new T.Mesh(geo, materialFactory(p.color, p.role)));
+    /* Os STEP têm orientação de faces inconsistente: renderiza dos dois lados para o sólido não parecer vazado. */
+    const mt = materialFactory(p.color, p.role);
+    if (mt.side !== T.DoubleSide) {
+      mt.side = T.DoubleSide;
+      mt.needsUpdate = true;
+    }
+    group.add(new T.Mesh(geo, mt));
   }
   return group;
 }
