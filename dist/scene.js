@@ -652,6 +652,18 @@ export class LabScene {
       else this.ftModel(g, id, r);
     } else {
       if (fallbackMode) cyl(g, 0, 0, 0, 0.043, 0.08, '#698391');
+      else if (!r.flange)
+        cyl(
+          g,
+          0,
+          0,
+          -0.01,
+          0.07,
+          0.044,
+          '#4a545c',
+          'z',
+          0.3,
+        ); /* corpo do atuador atrás da porta: alvo de toque da flange */
       if (r.flange) this.flangeModel(g, id, r);
       if (r.block) this.blockModel(g, id, r);
     }
