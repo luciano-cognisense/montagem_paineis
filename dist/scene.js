@@ -568,6 +568,23 @@ export class LabScene {
     const g = new T.Group();
     g.position.set(x, y, z);
     parent.add(g);
+    const ghost = typeof bare === 'string';
+    if (ghost) {
+      /* Terminal sobre um modelo real: só alvo de toque e sede da chave, sem desenhar peça por cima do CAD. */
+      const clear = new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+      const hit = cyl(g, 0, 0, 0.01, 0.032, 0.03, '#000000', 'z', 0);
+      hit.material = clear;
+      hit.castShadow = false;
+      hit.userData.action = { kind: 'terminal', id };
+      if (!pushin) {
+        hit.userData.driverSeat = true;
+        hit.userData.fixed = false;
+      }
+      if (bare === 'ghost-label') label(g, id.replace(/^F/, ''), 0, 0.05, 0.02, 0.066, 0.028);
+      g.userData.action = { kind: 'terminal', id };
+      this.terminals[id] = g;
+      return g;
+    }
     if (!bare) box(g, 0, 0, 0, 0.055, 0.077, 0.035, '#293f4d');
     if (pushin) {
       const release = box(g, 0, 0.014, 0.024, 0.025, 0.018, 0.008, '#e48c30');
@@ -762,7 +779,15 @@ export class LabScene {
     names.forEach((line, k) =>
       line.forEach((n, i) => {
         if (n === 'A1' || n === 'A2' || n === '13' || n === '14') {
-          this.terminal(g, n === '13' ? 'K13' : n === '14' ? 'K14' : n, col(i), k ? -row : row, zf);
+          this.terminal(
+            g,
+            n === '13' ? 'K13' : n === '14' ? 'K14' : n,
+            col(i),
+            k ? -row : row,
+            zf,
+            null,
+            'ghost',
+          );
         }
         label(g, n, col(i), (k ? -1 : 1) * (row + 0.062), 0.095, 0.05, 0.022, '#243541', '#cbd2d6');
       }),
@@ -789,7 +814,7 @@ export class LabScene {
       ['F96', -6],
       ['F97', 5.7],
       ['F98', 16.7],
-    ].forEach(([n, mm]) => this.terminal(g, n, x(mm), -4.1 * sy + 0.021, 0.2));
+    ].forEach(([n, mm]) => this.terminal(g, n, x(mm), -4.1 * sy + 0.021, 0.2, null, 'ghost-label'));
     for (let i = 0; i < 3; i++) {
       const xs = [-16.7, 0.3, 16.4][i] * sx - 0.009;
       screw(
