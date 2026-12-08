@@ -1,5 +1,5 @@
 /* Modelos 3D derivados dos arquivos CAD oficiais da WEG (IGES), simplificados para a web.
-   Contator CWC07...16 e relé de sobrecarga RW17-1D2. Geometria em milímetros, quantizada em 0,05 mm.
+   Contator CWC07...16 e relé de sobrecarga RW17-1D3. Geometria em milímetros, quantizada em 0,05 mm.
    Convenção: x para a direita, y para cima, z para a frente. Confirme a licença antes de redistribuir. */
 export const CWC = {
   unit_mm: 0.05,
@@ -96,7 +96,7 @@ export function buildWegModel(T, data, materialFactory) {
       new T.BufferAttribute(p.wide ? new Uint32Array(dec(p.idx)) : new Uint16Array(dec(p.idx)), 1),
     );
     geo.computeVertexNormals();
-    group.add(new T.Mesh(geo, materialFactory(p.color)));
+    group.add(new T.Mesh(geo, materialFactory(p.color, p.role)));
   }
   return group;
 }
