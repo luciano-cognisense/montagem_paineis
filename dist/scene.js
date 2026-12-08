@@ -855,6 +855,21 @@ export class LabScene {
     tab.userData.action = action;
     slot.userData.action = action;
   }
+  /* Ponto de aperto sem desenho próprio: o parafuso real é o do CAD; só um anel fino indica o estado. */
+  ghostScrew(g, id, index, x, y, z, fixed, r = 0.03) {
+    const action = { kind: 'mount', id, op: 'screw', index };
+    const seat = cyl(g, x, y, z, r, 0.012, '#000000', 'z', 0);
+    seat.material = new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+    seat.castShadow = false;
+    Object.assign(seat.userData, { action, driverSeat: true, fixed });
+    const ring = new T.Mesh(
+      new T.RingGeometry(r * 0.75, r, 28),
+      new T.MeshBasicMaterial({ color: fixed ? '#3fae93' : '#e0a83a' }),
+    );
+    ring.position.set(x, y, z + 0.008);
+    ring.userData.action = action;
+    g.add(ring);
+  }
   flangeModel(g, id, r) {
     if (!fallbackMode) {
       /* Base e travas da botoeira GCX (STEP GCX3101); o modelo está no referencial frontal, então gira 180°. */
@@ -863,8 +878,8 @@ export class LabScene {
       m.rotation.y = Math.PI;
       m.position.z = -0.0325;
       g.add(m);
-      screw(g, 0.065, 0.09, 0.034, { kind: 'mount', id, op: 'screw', index: 0 }, !!r.screws?.[0]);
-      screw(g, 0.065, -0.09, 0.034, { kind: 'mount', id, op: 'screw', index: 1 }, !!r.screws?.[1]);
+      this.ghostScrew(g, id, 0, 0.065, 0.09, 0.034, !!r.screws?.[0], 0.024);
+      this.ghostScrew(g, id, 1, 0.065, -0.09, 0.034, !!r.screws?.[1], 0.024);
       return;
     }
     box(g, 0, 0, 0.037, 0.14, 0.21, 0.05, '#253947');
@@ -881,11 +896,9 @@ export class LabScene {
       m.position.z = -0.0325;
       m.userData.action = { kind: 'mount', id, op: r.snapped ? 'pull' : 'snap' };
       g.add(m);
-      box(g, -0.02, 0, 0.176, 0.03, 0.05, 0.006, r.block === 'NF' ? '#b43e36' : '#36886b');
-      label(g, r.block, -0.05, 0.1, 0.18, 0.05, 0.028, '#dce7ec', '#273a47');
       if (this.state.installed.includes(id)) {
-        this.terminal(g, id === 'S0' ? 'STOP1' : 'START3', -0.05, 0.075, 0.19);
-        this.terminal(g, id === 'S0' ? 'STOP2' : 'START4', -0.05, -0.075, 0.19);
+        this.terminal(g, id === 'S0' ? 'STOP1' : 'START3', -0.05, 0.075, 0.19, null, 'ghost');
+        this.terminal(g, id === 'S0' ? 'STOP2' : 'START4', -0.05, -0.075, 0.19, null, 'ghost');
       }
       return;
     }
