@@ -40,7 +40,7 @@ Three.js e seus componentes mantêm a licença em `dist/vendor/THREE-LICENSE.txt
 
 - O contator **CWC07...16** e o relé de sobrecarga **RW17-1D2** usam geometria derivada dos arquivos CAD oficiais da WEG (IGES), simplificada para a web em `dist/weg-models.js`. No modo de compatibilidade (SVG) continuam os modelos procedurais simples.
 - O RW17 aparece encaixado direto nos bornes inferiores do contator, como no produto real.
-- A posição de A1/A2/13/14 nos bornes do contator, os bornes 95-98 do relé e o bloco frontal BFC0 (2º contato NA) estão **a confirmar** com o manual ou o produto físico.
+- Bornes do contator conforme o folheto WEG 50098600: 1/L1, 3/L2, 5/L3, 13NO, A1+ em cima e 2/T1, 4/T2, 6/T3, 14NO, A2− embaixo. Os bornes 95-98 do relé e o bloco frontal BFC0 (2º contato NA) continuam **a confirmar** no produto físico.
 - Antes de publicar, confirme os termos de uso dos arquivos CAD da WEG.
 
 ## Versão 1.2.0 · ângulos, cores, miniaturas e esquema

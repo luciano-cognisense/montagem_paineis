@@ -690,18 +690,19 @@ export class LabScene {
     this.terminal(g, 'F97', 0.195, 0.045, 0.08);
     this.terminal(g, 'F98', 0.195, -0.1, 0.08);
   }
-  /* Contator WEG CWC (modelo CAD oficial). Bornes: 5 colunas × 2 linhas; disposição de A1/A2/13/14 a confirmar. */
+  /* Contator WEG CWC (modelo CAD oficial). Bornes conforme o folheto WEG 50098600, vista frontal:
+     cima 1/L1 3/L2 5/L3 13NO A1+ · baixo 2/T1 4/T2 6/T3 14NO A2−. */
   kmModel(g, id, r) {
     const m = buildWegModel(T, CWC, c => mat(c, 0, 0.55));
     m.scale.set(0.0066, 0.0066, 0.0034);
     m.position.z = -0.074;
     g.add(m);
-    const col = i => (-17.4 + i * 8.55) * 0.0066,
+    const col = i => (-16.9 + i * 8.6) * 0.0066,
       row = 0.1195,
       zf = 0.1;
     const names = [
-      ['A1', '13', '1/L1', '3/L2', '5/L3'],
-      ['A2', '14', '2/T1', '4/T2', '6/T3'],
+      ['1/L1', '3/L2', '5/L3', '13', 'A1'],
+      ['2/T1', '4/T2', '6/T3', '14', 'A2'],
     ];
     names.forEach((line, k) =>
       line.forEach((n, i) => {
@@ -723,19 +724,19 @@ export class LabScene {
   ftModel(g, id, r) {
     const m = buildWegModel(T, RW17, c => mat(c, 0, 0.55));
     m.scale.set(0.0066, 0.0066, 0.0034);
-    m.position.set(-0.016, 0.021, 0.113);
+    m.position.set(-0.009, 0.021, 0.113);
     g.add(m);
     const sx = 0.0066,
       sy = 0.0066;
-    const x = mm => (mm - 2.4) * sx;
+    const x = mm => mm * sx - 0.009;
     [
       ['F95', -17.3],
       ['F96', -6],
       ['F97', 5.7],
       ['F98', 16.7],
-    ].forEach(([n, mm]) => this.terminal(g, n, x(mm) - 0.016 + 0.016, -4.1 * sy + 0.021, 0.2));
+    ].forEach(([n, mm]) => this.terminal(g, n, x(mm), -4.1 * sy + 0.021, 0.2));
     for (let i = 0; i < 3; i++) {
-      const xs = [-16.7, 0.3, 16.4][i] * sx - 0.016;
+      const xs = [-16.7, 0.3, 16.4][i] * sx - 0.009;
       screw(
         g,
         xs,
