@@ -649,9 +649,10 @@ export class LabScene {
           null,
           !fallbackMode,
         );
-      const latchY = fallbackMode ? -0.13 : -0.175;
-      const latch = box(g, 0, latchY, 0.045, 0.075, 0.025, 0.055, r.lock ? '#4e9f87' : '#b59866');
-      latch.userData.action = { kind: 'mount', id, op: 'latch' };
+      if (fallbackMode) {
+        const latch = box(g, 0, -0.13, 0.045, 0.075, 0.025, 0.055, r.lock ? '#4e9f87' : '#b59866');
+        latch.userData.action = { kind: 'mount', id, op: 'latch' };
+      } else for (let k = 0; k < 3; k++) this.dinTab(g, id, (k - 1) * 0.068, -0.168, -0.035, 0.036, r.lock);
       label(
         g,
         id === 'X1' ? '+24 V' : id === 'X2' ? '0 V' : id === 'X3' ? '96 / RAMOS' : 'A1 / RAMOS',
@@ -792,8 +793,8 @@ export class LabScene {
         label(g, n, col(i), (k ? -1 : 1) * (row + 0.062), 0.095, 0.05, 0.022, '#243541', '#cbd2d6');
       }),
     );
-    const latch = box(g, 0, -0.247, 0.13, 0.1, 0.035, 0.08, r.lock ? '#4e9f87' : '#b59866');
-    latch.userData.action = { kind: 'mount', id, op: 'latch' };
+    /* Aba da trava do trilho DIN: fica na base do conjunto (sob o relé, quando montado). */
+    this.dinTab(g, id, 0, this.state?.mounts?.FT1?.body ? -0.6 : -0.21, -0.05, 0.08, r.lock);
     /* Bloco frontal de contatos auxiliares BFC0-11 (STEP do AutomationDirect), encaixado no centro da face do contator. */
     if (fallbackMode) {
       box(g, 0.23, 0, 0.01, 0.1, 0.38, 0.14, '#243947');
@@ -837,6 +838,15 @@ export class LabScene {
         0.02,
       );
     }
+  }
+  /* Aba de metal da trava do trilho DIN, com fenda para a chave: recolhida quando travado, puxada para baixo quando solto. */
+  dinTab(g, id, x, y, z, w, locked) {
+    const ext = locked ? 0 : 0.03,
+      action = { kind: 'mount', id, op: 'latch' };
+    const tab = box(g, x, y - ext, z, w, 0.034, 0.012, locked ? '#aab3b9' : '#d1a65a', 0.6);
+    const slot = box(g, x, y - ext - 0.006, z + 0.0075, w * 0.5, 0.008, 0.003, '#262d33');
+    tab.userData.action = action;
+    slot.userData.action = action;
   }
   flangeModel(g, id, r) {
     if (!fallbackMode) {
