@@ -6,8 +6,6 @@ import { buildWorkshop } from './environment.js';
 import { CWC, RW17, buildWegModel } from './weg-models.js';
 import { GCX_FLANGE, GCX_BLOCK, GCX_HEAD, GCX_PILOT, GCX_LAMP, DNT12, PSB24, BFC0 } from './ad-models.js';
 let fallbackMode = false;
-const DEPTH_FIT = { KM1: { k: 0.6, z: 0.0615 }, FT1: { k: 0.5, z: 0.048 } };
-for (const id of ['X1', 'X2', 'X3', 'X4']) DEPTH_FIT[id] = { k: 0.6, z: 0.07 };
 const matCache = new Map(),
   texCache = new Map();
 function mat(color, metalness = 0, roughness = 0.58) {
@@ -624,11 +622,6 @@ export class LabScene {
   component(parent, id, pos, r) {
     const g = new T.Group();
     g.position.copy(pos);
-    /* Com os CAD reais, contator+BFC0 e relé são fundos demais para o espaço atrás da porta: comprime só a profundidade. */
-    if (!fallbackMode && DEPTH_FIT[id]) {
-      g.scale.z = DEPTH_FIT[id].k;
-      g.position.z = DEPTH_FIT[id].z;
-    }
     parent.add(g);
     g.userData.action = { kind: 'mount', id, op: 'pull' };
     this.hosts[id] = g;
