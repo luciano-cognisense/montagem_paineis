@@ -66,3 +66,10 @@ Three.js e seus componentes mantêm a licença em `dist/vendor/THREE-LICENSE.txt
 - **Interface:** menu lateral (Ementa, Material técnico, Verificar etapa, Alternar visão, Dica, Tutorial, Registro, Reiniciar), aba de objetivo recolhível com subetapas e contagem, tutorial em seis páginas (abre na primeira visita), tela de conclusão com resumo, avisos de erro sobre a cena.
 - **Ambiente 3D:** sala com piso, paredes, teto com vigas e luminárias, janelas, quadro, armários, mesas com computadores e demarcação de segurança. Não é construído no modo de compatibilidade (SVG).
 - **Pendências conhecidas:** o FPS e o desempenho em celular e Meta Quest ainda precisam de medição em aparelho real; `style.css` mantém regras antigas que o `theme.css` sobrepõe.
+
+## v1.5.0 — escala 1:1
+
+- Gabinete de 600 × 800 × 250 mm sobre a bancada (grupo `cab`, 1 unidade = 400 mm = 0,4 m no mundo).
+- Contator, BFC0, relé, botoeiras, sinaleiros, blocos X e fonte em 0,0025 por mm nas três direções (1 mm = 1 mm).
+- Trilho DIN 35 × 7,5 mm; layout refeito sobre o trilho. Cabos, rotas e câmeras em coordenadas do gabinete.
+- A confirmar: bornes P/N da fonte (bloco superior do PSB24), porta (espessura ainda estilizada), canaletas (30 × 30 mm, não 1:1), VR não reverificado.

@@ -6,14 +6,17 @@ import { buildWorkshop } from './environment.js';
 import { CWC, RW17, buildWegModel } from './weg-models.js';
 import { GCX_FLANGE, GCX_BLOCK, GCX_HEAD, GCX_PILOT, GCX_LAMP, DNT12, PSB24, BFC0 } from './ad-models.js';
 let fallbackMode = false;
-/* Profundidade em escala real: os CAD têm a profundidade na mesma escala de largura e altura (0,0066/mm). Cada grupo cresce em z a partir da traseira apoiada no trilho. */
+/* Escala 1:1. O gabinete (cab) vive em unidades de 400 mm (1 unidade = 0,4 m no mundo); os componentes CAD têm
+   0,0066 por mm internamente e o grupo de cada um é reduzido a 0,0025 por mm nas três direções (1 mm = 1 mm). */
+const CAB_S = 0.4;
+const COMP = 0.379;
 const DEPTH_FIT = {
-  KM1: { k: 1.94, z: 0.2146 },
-  FT1: { k: 1.94, z: 0.206 },
+  KM1: { k: 1.94, z: 0.0227 },
+  FT1: { k: 1.94, z: 0.016 },
   S0: { k: 1.2, z: 0 },
   S1: { k: 1.2, z: 0 },
 };
-for (const id of ['X1', 'X2', 'X3', 'X4']) DEPTH_FIT[id] = { k: 1.82, z: 0.182 };
+for (const id of ['X1', 'X2', 'X3', 'X4']) DEPTH_FIT[id] = { k: 1.94, z: 0.0028 };
 const matCache = new Map(),
   texCache = new Map();
 function mat(color, metalness = 0, roughness = 0.58) {
@@ -207,7 +210,7 @@ export class LabScene {
     this.scene = new T.Scene();
     this.scene.background = new T.Color('#c2cdd2');
     this.scene.fog = new T.Fog('#c2cdd2', 9, 19);
-    this.camera = new T.PerspectiveCamera(42, 1, 0.03, 40);
+    this.camera = new T.PerspectiveCamera(42, 1, 0.01, 40);
     this.camera.position.set(2.5, 2.4, 4.4);
     try {
       this.renderer = new T.WebGLRenderer({
@@ -245,7 +248,7 @@ export class LabScene {
     this.controls.addEventListener('change', () => (this.dirty = true));
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
-    this.controls.minDistance = 0.6;
+    this.controls.minDistance = 0.12;
     this.controls.maxDistance = 8;
     this.controls.maxPolarAngle = Math.PI * 0.51;
     this.controls.minPolarAngle = 0.12;
@@ -280,16 +283,23 @@ export class LabScene {
     this.hintMarker.innerHTML = '<span></span><b>Toque aqui</b>';
     container.append(this.hintMarker);
     this.ductCovers = [];
+    this.cab = new T.Group();
+    this.cab.position.set(0.196, 0.387, 0.66);
+    this.cab.scale.setScalar(CAB_S);
+    this.scene.add(this.cab);
     this.staticScene();
+    this.fit('general');
     this.main = new T.Group();
-    this.scene.add(this.main);
+    this.cab.add(this.main);
     this.doorParts = new T.Group();
     this.door.add(this.doorParts);
     this.wireRoot = new T.Group();
-    this.scene.add(this.wireRoot);
+    this.cab.add(this.wireRoot);
     this.dragRoot = new T.Group();
+    this.dragRoot.scale.setScalar(CAB_S);
     this.scene.add(this.dragRoot);
     this.ghost = new T.Group();
+    this.ghost.scale.setScalar(CAB_S);
     this.scene.add(this.ghost);
     this.tightenMarker = document.createElement('div');
     this.tightenMarker.className = 'tighten-marker';
@@ -297,7 +307,7 @@ export class LabScene {
     this.tightenMarker.innerHTML = '<span></span><b></b>';
     container.append(this.tightenMarker);
     this.traceRoot = new T.Group();
-    this.scene.add(this.traceRoot);
+    this.cab.add(this.traceRoot);
     this.traceBadge = document.createElement('div');
     this.traceBadge.className = 'cable-head';
     this.traceBadge.hidden = true;
@@ -311,42 +321,43 @@ export class LabScene {
     else this.renderer.setAnimationLoop(time => this.animate(time));
   }
   staticScene() {
-    const s = this.scene;
+    const w = this.scene,
+      s = this.cab;
     if (!fallbackMode) {
       /* Oficina completa: sala, piso, parede, bancadas e luminárias (environment.js). */
-      this.workshop = buildWorkshop({ scene: s, box, cyl, mat });
+      this.workshop = buildWorkshop({ scene: w, box, cyl, mat });
       this.controls.minAzimuthAngle = -Math.PI * 0.46;
       this.controls.maxAzimuthAngle = Math.PI * 0.46;
       this.scene.background = new T.Color('#dfe5e8');
       this.scene.fog = new T.Fog('#dfe5e8', 14, 30);
     }
     for (const x of [-1.46, 1.85]) {
-      cyl(s, x, 2.8, -0.2, 0.027, 3.4, '#899da8', 'y', 0.7);
+      cyl(w, x, 2.8, -0.2, 0.027, 3.4, '#899da8', 'y', 0.7);
       for (const y of [0.95, 2.3, 3.5]) {
-        box(s, x, y, -0.18, 0.12, 0.035, 0.06, '#9caeb9', 0.7);
-        screw(s, x, y, -0.14, null, false, 0.013);
+        box(w, x, y, -0.18, 0.12, 0.035, 0.06, '#9caeb9', 0.7);
+        screw(w, x, y, -0.14, null, false, 0.013);
       }
     }
     const cx = -0.49,
       cy = 1.73;
     box(s, cx, cy, -0.14, 1.53, 2.04, 0.08, '#d0d9df', 0.55);
-    box(s, cx - 0.745, cy, 0.27, 0.055, 2.04, 0.86, '#b3c1cc', 0.6);
-    box(s, cx + 0.745, cy, 0.27, 0.055, 2.04, 0.86, '#a4b6c2', 0.6);
-    box(s, cx, cy + 1.0, 0.27, 1.5, 0.055, 0.86, '#ced8df', 0.6);
-    box(s, cx, cy - 1.0, 0.27, 1.5, 0.055, 0.86, '#aabcc8', 0.6);
+    box(s, cx - 0.745, cy, 0.1525, 0.055, 2.04, 0.625, '#b3c1cc', 0.6);
+    box(s, cx + 0.745, cy, 0.1525, 0.055, 2.04, 0.625, '#a4b6c2', 0.6);
+    box(s, cx, cy + 1.0, 0.1525, 1.5, 0.055, 0.625, '#ced8df', 0.6);
+    box(s, cx, cy - 1.0, 0.1525, 1.5, 0.055, 0.625, '#aabcc8', 0.6);
     box(s, cx, cy, -0.075, 1.36, 1.87, 0.025, '#b8c6ce', 0.65);
     for (const x of [-1.08, 0.1]) for (const y of [0.88, 2.56]) screw(s, x, y, -0.045, null, false, 0.022);
     for (const y of [2.08, 0.91]) this.rail(s, -0.5, y, 1.24);
     for (const x of [-1.16, 0.15]) this.duct(s, x, 1.73, 0.075, 1.72);
     for (const y of [2.39, 1.12, 0.83]) this.duct(s, -0.505, y, 1.235, 0.075);
     this.door = new T.Group();
-    this.door.position.set(0.29, 1.73, 0.7);
+    this.door.position.set(0.29, 1.73, 0.465);
     this.door.rotation.y = this.doorAngle;
     s.add(this.door);
     box(this.door, -0.75, 0, 0, 1.48, 2.0, 0.045, '#c3d0da', 0.65);
     for (const x of [-1.46, -0.04]) box(this.door, x, 0, -0.03, 0.025, 1.94, 0.04, '#81959f');
     for (const y of [-0.96, 0.96]) box(this.door, -0.75, y, -0.03, 1.42, 0.025, 0.04, '#81959f');
-    for (const y of [-0.65, 0.65]) cyl(s, 0.29, 1.73 + y, 0.7, 0.035, 0.15, '#849eae', 'y', 0.8);
+    for (const y of [-0.65, 0.65]) cyl(s, 0.29, 1.73 + y, 0.465, 0.035, 0.15, '#849eae', 'y', 0.8);
     for (const z of [0.06, -0.06]) {
       const handle = box(this.door, -1.32, -0.1, z, 0.065, 0.24, 0.06, '#2c414e', 0.3);
       handle.userData.action = { kind: 'door' };
@@ -357,14 +368,14 @@ export class LabScene {
     label(this.door, 'PORTA', -1.32, -0.3, 0.027, 0.16, 0.04);
     const rearLabel = label(this.door, 'PORTA', -1.32, -0.3, -0.027, 0.16, 0.04);
     rearLabel.rotation.y = Math.PI;
-    box(s, 0, 0.62, 0.72, 3.6, 0.1, 1.12, '#a6b9c4', 0.45);
+    box(w, 0, 0.62, 0.72, 3.6, 0.1, 1.12, '#a6b9c4', 0.45);
     for (const x of [-1.55, 1.55]) {
-      box(s, x, 0.29, 0.33, 0.06, 0.6, 0.06, '#526d7c', 0.6);
-      box(s, x, 0.29, 1.1, 0.06, 0.6, 0.06, '#526d7c', 0.6);
+      box(w, x, 0.29, 0.33, 0.06, 0.6, 0.06, '#526d7c', 0.6);
+      box(w, x, 0.29, 1.1, 0.06, 0.6, 0.06, '#526d7c', 0.6);
     }
-    box(s, 0, 0.41, 1.13, 3.14, 0.06, 0.05, '#607c8c', 0.6);
-    label(s, 'BANCADA DE MONTAGEM', 0, 0.675, 1.16, 0.65, 0.055, '#365769', '#a6b9c4', -Math.PI / 2);
-    label(s, 'PAINÉIS ELÉTRICOS', 1.85, 1.15, -0.282, 0.42, 0.14, '#385263', '#d8e1de');
+    box(w, 0, 0.41, 1.13, 3.14, 0.06, 0.05, '#607c8c', 0.6);
+    label(w, 'BANCADA DE MONTAGEM', 0, 0.675, 1.16, 0.65, 0.055, '#365769', '#a6b9c4', -Math.PI / 2);
+    label(w, 'PAINÉIS ELÉTRICOS', 1.85, 1.15, -0.282, 0.42, 0.14, '#385263', '#d8e1de');
     label(s, 'COMANDO 24 Vcc', -0.5, 2.65, 0.065, 0.35, 0.055);
     label(this.door, 'PARADA', -1.02, -0.72, 0.027, 0.22, 0.045);
     label(this.door, 'PARTIDA', -0.49, -0.72, 0.027, 0.22, 0.045);
@@ -377,11 +388,12 @@ export class LabScene {
     this.makeLamps();
   }
   rail(p, x, y, w) {
-    box(p, x, y, -0.025, w, 0.055, 0.04, '#a8bcc9', 0.85);
-    box(p, x, y + 0.025, 0, w, 0.008, 0.015, '#e3eaf0', 0.8);
-    box(p, x, y - 0.025, 0, w, 0.008, 0.015, '#8399a9', 0.8);
-    for (let xx = x - w / 2 + 0.04; xx < x + w / 2; xx += 0.085)
-      box(p, xx, y, 0.001, 0.04, 0.012, 0.004, '#526b78', 0.4);
+    /* Trilho DIN 35 × 7,5 mm sobre a placa de montagem (face em z = -0,0625). */
+    box(p, x, y, -0.0535, w, 0.0875, 0.018, '#a8bcc9', 0.85);
+    box(p, x, y + 0.0385, -0.0445, w, 0.012, 0.004, '#e3eaf0', 0.8);
+    box(p, x, y - 0.0385, -0.0445, w, 0.012, 0.004, '#8399a9', 0.8);
+    for (let xx = x - w / 2 + 0.03; xx < x + w / 2; xx += 0.0375)
+      box(p, xx, y, -0.0443, 0.0275, 0.0175, 0.004, '#526b78', 0.4);
   }
   duct(p, x, y, w, h) {
     // Canaleta aberta: base contínua e dentes nas duas laterais, sem traços sobrepostos.
@@ -416,15 +428,15 @@ export class LabScene {
   }
 
   makeSupply() {
-    const p = this.scene;
+    const p = this.cab;
     if (!fallbackMode) {
       /* Fonte Rhino PSB24-060S (STEP do AutomationDirect) fixada no trilho DIN superior. */
       const m = buildWegModel(T, PSB24, (c, role) => mat(c, role === 'metal' ? 0.6 : 0, 0.5));
-      m.scale.set(0.0036, 0.0036, 0.0036);
-      m.position.set(-0.95, 2.08, 0.012);
+      m.scale.set(0.0025, 0.0025, 0.0025);
+      m.position.set(-0.95, 2.094, -0.0435);
       p.add(m);
-      label(p, 'PS1', -0.95, 1.9, 0.192, 0.1, 0.03);
-      label(p, '24 Vcc', -0.95, 1.865, 0.192, 0.1, 0.026);
+      label(p, 'PS1', -0.95, 1.915, -0.06, 0.07, 0.02);
+      label(p, '24 Vcc', -0.95, 1.89, -0.06, 0.07, 0.018);
       return;
     }
     box(p, -0.95, 1.94, 0.09, 0.29, 0.43, 0.17, '#acbecb', 0.6);
@@ -474,7 +486,7 @@ export class LabScene {
         const base = buildWegModel(T, GCX_FLANGE, c => mat(c, 0, 0.55));
         const lamp = buildWegModel(T, GCX_LAMP, c => mat(c, 0, 0.55));
         for (const m of [head, base, lamp]) {
-          m.scale.set(0.0066, 0.0066, 0.0066);
+          m.scale.set(0.0025, 0.0025, 0.0025);
           m.position.set(x, 0.56, -0.0225);
           this.door.add(m);
         }
@@ -493,28 +505,24 @@ export class LabScene {
   }
   fit(mode = 'general') {
     if (this.vr?.active) return;
-    if (mode === 'general') {
-      this.camera.position.set(2.5, 2.4, 4.4);
-      this.controls.target.set(-0.2, 1.36, 0.2);
-    }
+    this.cab.updateMatrixWorld(true);
+    const view = (position, target) => {
+      this.camera.position.copy(this.cab.localToWorld(new T.Vector3(...position)));
+      this.controls.target.copy(this.cab.localToWorld(new T.Vector3(...target)));
+    };
+    if (mode === 'general') view([1.8, 2.2, 3.6], [-0.45, 1.55, 0.3]);
     if (mode === 'panel') {
       this.setDoor(true);
-      this.camera.position.set(0.2, 2.05, 2.9);
-      this.controls.target.set(-0.42, 1.75, 0.12);
+      view([-0.25, 2.0, 1.5], [-0.6, 2.0, 0.08]);
     }
     if (mode === 'distribution') {
       this.setDoor(true);
-      this.camera.position.set(-0.2, 1.45, 1.85);
-      this.controls.target.set(-0.5, 1.0, 0.12);
+      view([-0.5, 1.1, 1.1], [-0.58, 0.95, 0.06]);
     }
-    if (mode === 'bench') {
-      this.camera.position.set(1.0, 2.5, 2.25);
-      this.controls.target.set(0, 0.68, 0.76);
-    }
+    if (mode === 'bench') view([1.0, 2.0, 2.6], [0, 0.68, 1.1]);
     if (mode === 'front') {
       this.setDoor(false);
-      this.camera.position.set(0.1, 2.05, 3.6);
-      this.controls.target.set(-0.45, 1.7, 0.2);
+      view([0.1, 2.05, 3.6], [-0.45, 1.7, 0.4]);
     }
     this.controls.update();
   }
@@ -530,10 +538,10 @@ export class LabScene {
     if (!g) return;
     const p = g.getWorldPosition(new T.Vector3());
     this.controls.target.copy(p);
-    const dir = new T.Vector3(0.8, 0.45, 1.6);
+    const dir = new T.Vector3(0.8, 0.45, 1.6).multiplyScalar(CAB_S * 0.5);
     if (id === 'S0' || id === 'S1') {
       g.getWorldQuaternion(new T.Quaternion());
-      dir.set(-0.45, 0.3, 1.45);
+      dir.set(-0.45, 0.3, 1.45).multiplyScalar(CAB_S * 0.5);
     }
     this.camera.position.copy(p).add(dir);
     this.controls.update();
@@ -631,7 +639,7 @@ export class LabScene {
     const g = new T.Group();
     g.position.copy(pos);
     if (!fallbackMode && DEPTH_FIT[id]) {
-      g.scale.z = DEPTH_FIT[id].k;
+      g.scale.set(COMP, COMP, COMP * DEPTH_FIT[id].k);
       if (pos.z) g.position.z = DEPTH_FIT[id].z;
     }
     parent.add(g);
@@ -646,8 +654,8 @@ export class LabScene {
         /* Três blocos DINnector DN-T12-A (STEP do AutomationDirect), cada um com duas entradas de condutor. */
         for (let k = 0; k < 3; k++) {
           const m = buildWegModel(T, DNT12, (c, role) => mat(role === 'body' ? colors[id] : c, 0, 0.5));
-          m.scale.set(0.0125, 0.0062, 0.0034);
-          m.position.set((k - 1) * 0.068, 0, -0.045);
+          m.scale.set(0.0066, 0.0066, 0.0034);
+          m.position.set((k - 1) * 0.0345, 0, -0.045);
           g.add(m);
         }
       }
@@ -655,8 +663,8 @@ export class LabScene {
         this.terminal(
           g,
           id + '_' + i,
-          -0.068 + (i % 3) * 0.068,
-          fallbackMode ? (i < 3 ? 0.053 : -0.038) : i < 3 ? 0.1 : -0.1,
+          fallbackMode ? -0.068 + (i % 3) * 0.068 : -0.0345 + (i % 3) * 0.0345,
+          fallbackMode ? (i < 3 ? 0.053 : -0.038) : i < 3 ? 0.106 : -0.106,
           fallbackMode ? 0.09 : 0.085,
           null,
           !fallbackMode,
@@ -664,12 +672,12 @@ export class LabScene {
       if (fallbackMode) {
         const latch = box(g, 0, -0.13, 0.045, 0.075, 0.025, 0.055, r.lock ? '#4e9f87' : '#b59866');
         latch.userData.action = { kind: 'mount', id, op: 'latch' };
-      } else for (let k = 0; k < 3; k++) this.dinTab(g, id, (k - 1) * 0.068, -0.168, -0.035, 0.036, r.lock);
+      } else for (let k = 0; k < 3; k++) this.dinTab(g, id, (k - 1) * 0.0345, -0.178, -0.035, 0.033, r.lock);
       label(
         g,
         id === 'X1' ? '+24 V' : id === 'X2' ? '0 V' : id === 'X3' ? '96 / RAMOS' : 'A1 / RAMOS',
         0,
-        fallbackMode ? 0.16 : 0.2,
+        fallbackMode ? 0.16 : 0.24,
         0.06,
         0.19,
         0.038,
@@ -701,7 +709,7 @@ export class LabScene {
       g,
       r.label || 'Etiqueta',
       0,
-      id === 'FT1' ? -0.22 : id === 'KM1' ? 0.285 : id.startsWith('X') && !fallbackMode ? -0.225 : -0.18,
+      id === 'FT1' ? -0.22 : id === 'KM1' ? 0.285 : id.startsWith('X') && !fallbackMode ? -0.275 : -0.18,
       0.12,
       0.16,
       0.038,
@@ -806,7 +814,10 @@ export class LabScene {
       }),
     );
     /* Aba da trava do trilho DIN: fica na base do conjunto (sob o relé, quando montado). */
-    this.dinTab(g, id, 0, this.state?.mounts?.FT1?.body ? -0.6 : -0.21, -0.05, 0.08, r.lock);
+    if (fallbackMode)
+      this.dinTab(g, id, 0, this.state?.mounts?.FT1?.body ? -0.6 : -0.21, -0.05, 0.08, r.lock);
+    /* O relé cobre a trava sob o contator: com FT1 montado a trava aparece ao lado do corpo, ainda sobre o trilho. */ else
+      this.dinTab(g, id, this.state?.mounts?.FT1?.body ? -0.22 : 0, -0.21, -0.05, 0.08, r.lock);
     /* Bloco frontal de contatos auxiliares BFC0-11 (STEP do AutomationDirect), encaixado no centro da face do contator. */
     if (fallbackMode) {
       box(g, 0.23, 0, 0.01, 0.1, 0.38, 0.14, '#243947');
@@ -933,11 +944,11 @@ export class LabScene {
       const m = buildWegModel(T, GCX_HEAD, (c, role) =>
         mat(role === 'head' ? (id === 'S0' ? '#b9372f' : '#2f8f64') : c, 0, 0.35),
       );
-      m.scale.set(0.0066, 0.0066, 0.0066);
+      m.scale.set(0.0025, 0.0025, 0.0025);
       m.position.set(x, y, -0.0225);
       m.userData.action = { kind: 'button', id };
       parent.add(m);
-      const zt = -0.0225 + 19.2 * 0.0066 + 0.002;
+      const zt = -0.0225 + 19.2 * 0.0025 + 0.002;
       const marks =
         id === 'S0'
           ? [
@@ -987,7 +998,7 @@ export class LabScene {
     );
     g.add(edges);
     m.userData.action = { kind: 'slot', id };
-    label(g, id, 0, 0, 0.016, 0.15, 0.045, '#537b8d', '#d2e0e5');
+    label(g, id, 0, 0, 0.016, Math.min(0.15, w * 0.8), Math.min(0.045, w * 0.3), '#537b8d', '#d2e0e5');
   }
   rebuild(state) {
     this.dirty = true;
@@ -997,24 +1008,43 @@ export class LabScene {
     this.terminals = {};
     this.hosts = {};
     const p = this.main;
-    this.terminal(p, 'P', -0.995, 1.63, 0.2);
-    this.terminal(p, 'N', -0.82, 1.63, 0.2);
+    if (fallbackMode) {
+      this.terminal(p, 'P', -0.995, 1.63, 0.2);
+      this.terminal(p, 'N', -0.82, 1.63, 0.2);
+    } else {
+      /* Saída 24 Vcc da fonte (bloco superior do PSB24); numeração a confirmar. */
+      this.terminal(p, 'P', -0.96, 2.2, 0.27, null, 'ghost');
+      this.terminal(p, 'N', -0.935, 2.2, 0.27, null, 'ghost');
+    }
     for (let i = 0; i < 3; i++) {
       const g = new T.Group();
-      g.position.set([-1.14, -0.75, -0.36][i], 0.56, fallbackMode ? -0.13 : -0.25);
+      g.position.set([-1.14, -0.75, -0.36][i], 0.56, fallbackMode ? -0.13 : -0.1);
       g.rotation.y = Math.PI;
       this.doorParts.add(g);
-      this.terminal(g, 'H' + (i + 1) + 'p', -0.043, -0.015, 0);
-      this.terminal(g, 'H' + (i + 1) + 'n', 0.043, -0.015, 0);
+      if (fallbackMode) {
+        this.terminal(g, 'H' + (i + 1) + 'p', -0.043, -0.015, 0);
+        this.terminal(g, 'H' + (i + 1) + 'n', 0.043, -0.015, 0);
+      } else {
+        this.terminal(g, 'H' + (i + 1) + 'p', -0.015, -0.006, 0, null, 'ghost');
+        this.terminal(g, 'H' + (i + 1) + 'n', 0.015, -0.006, 0, null, 'ghost');
+      }
     }
     for (const id of ['KM1', 'FT1', 'S0', 'S1', 'X1', 'X2', 'X3', 'X4']) {
       const r = state.mounts[id] || {};
       if (id === 'KM1' || id === 'FT1' || id.startsWith('X')) {
-        const pos = id.startsWith('X')
-          ? new T.Vector3(-0.97 + (Number(id[1]) - 1) * 0.29, 0.95, 0.13)
-          : new T.Vector3(-0.43, id === 'KM1' ? 1.96 : 1.53, 0.13);
+        const pos = fallbackMode
+          ? id.startsWith('X')
+            ? new T.Vector3(-0.97 + (Number(id[1]) - 1) * 0.29, 0.95, 0.13)
+            : new T.Vector3(-0.43, id === 'KM1' ? 1.96 : 1.53, 0.13)
+          : id.startsWith('X')
+            ? new T.Vector3(-0.8 + (Number(id[1]) - 1) * 0.14, 0.9775, DEPTH_FIT[id].z)
+            : new T.Vector3(-0.43, id === 'KM1' ? 2.16 : 1.997, DEPTH_FIT[id].z);
         if (r.body) this.component(p, id, pos, r);
-        else this.slot(p, id, pos.x, pos.y, 0.08, 0.46, id === 'KM1' ? 0.48 : 0.34);
+        else if (fallbackMode) this.slot(p, id, pos.x, pos.y, 0.08, 0.46, id === 'KM1' ? 0.48 : 0.34);
+        else {
+          const dims = id.startsWith('X') ? [0.1, 0.16] : id === 'KM1' ? [0.14, 0.17] : [0.14, 0.19];
+          this.slot(p, id, pos.x, pos.y + (id === 'FT1' ? 0.02 : 0), 0.04, dims[0], dims[1]);
+        }
       } else {
         const x = id === 'S0' ? -1.02 : -0.49;
         if (r.body) {
@@ -1029,7 +1059,7 @@ export class LabScene {
     }
     if (state.pending && state.pending.state.routed) this.makeWireBench(state.pending);
     else {
-      label(p, 'PREPARAÇÃO DOS CONDUTORES', 0, 0.677, 0.7, 0.76, 0.055, '#4b6779', '#a6b9c4', -Math.PI / 2);
+      label(p, 'PREPARAÇÃO DOS CONDUTORES', 0, 0.677, 1.1, 0.76, 0.055, '#4b6779', '#a6b9c4', -Math.PI / 2);
     }
     this.scene.updateMatrixWorld(true);
     this.redrawWires();
@@ -1088,7 +1118,7 @@ export class LabScene {
     const p = this.main,
       s = w.state,
       y = 0.7,
-      z = 0.7;
+      z = 1.1;
     color: {
       line(
         p,
@@ -1155,25 +1185,30 @@ export class LabScene {
         '#a6b9c4',
         -Math.PI / 2,
       );
-      const bin = box(p, 0.94, 0.75, 0.65, 0.16, 0.14, 0.16, '#536f7f', 0.4);
+      const bin = box(p, 0.94, 0.78, 1.05, 0.16, 0.14, 0.16, '#536f7f', 0.4);
       bin.userData.action = { kind: 'wire', op: 'discard' };
-      label(p, 'DESCARTE', 0.94, 0.825, 0.65, 0.16, 0.035, '#e4edf2', '#536f7f', -Math.PI / 2);
+      label(p, 'DESCARTE', 0.94, 0.855, 1.05, 0.16, 0.035, '#e4edf2', '#536f7f', -Math.PI / 2);
     }
   }
 
+  /* Posição de um objeto no sistema do gabinete (onde ficam cabos e trilhos de rota). */
+  lp(o) {
+    return this.cab.worldToLocal(o.getWorldPosition(new T.Vector3()));
+  }
   routePoints(a, b, i = 0) {
-    const aa = this.terminals[a].getWorldPosition(new T.Vector3()),
-      bb = this.terminals[b].getWorldPosition(new T.Vector3());
+    const aa = this.lp(this.terminals[a]),
+      bb = this.lp(this.terminals[b]);
     const z = 0.025 + (i % 6) * 0.003;
-    const doorPoint = (x, y, d = -0.1) => this.door.localToWorld(new T.Vector3(x, y, d));
+    const doorPoint = (x, y, d = -0.1) =>
+      this.cab.worldToLocal(this.door.localToWorld(new T.Vector3(x, y, d)));
     const chain = id => {
-      const terminal = this.terminals[id].getWorldPosition(new T.Vector3());
+      const terminal = this.lp(this.terminals[id]);
       if (/^(H|STOP|START)/.test(id)) {
-        const local = this.door.worldToLocal(terminal.clone());
+        const local = terminal.clone().applyMatrix4(this.door.matrix.clone().invert());
         return [
           new T.Vector3(0.15, 1.12, z),
           new T.Vector3(0.15, 1.06, 0.035),
-          new T.Vector3(0.2, 0.98, 0.545 + Math.sin(this.doorAngle / 2) * 0.2),
+          new T.Vector3(0.2, 0.98, 0.31 + Math.sin(this.doorAngle / 2) * 0.2),
           doorPoint(-0.06, -0.62),
           doorPoint(-0.12, -0.68),
           doorPoint(-0.12, local.y),
@@ -1236,11 +1271,11 @@ export class LabScene {
       m.userData.action = { kind: 'wirePath', index: i };
     });
     // Pre-mounted flexible guide and bonding lead follow the door hinge instead of stretching across it.
-    const end = this.door.localToWorld(new T.Vector3(-0.06, -0.62, -0.1));
+    const end = this.cab.worldToLocal(this.door.localToWorld(new T.Vector3(-0.06, -0.62, -0.1)));
     const loop = [
       new T.Vector3(0.15, 1.12, 0.035),
       new T.Vector3(0.15, 1.06, 0.035),
-      new T.Vector3(0.2, 0.98, 0.545 + Math.sin(this.doorAngle / 2) * 0.2),
+      new T.Vector3(0.2, 0.98, 0.31 + Math.sin(this.doorAngle / 2) * 0.2),
       end,
     ];
     line(this.wireRoot, loop, '#38494f', 0.024);
@@ -1273,7 +1308,7 @@ export class LabScene {
         if (w.state['insert' + end]) {
           const t = this.terminals[end === 'A' ? w.a : w.b];
           if (t) {
-            const pt = t.getWorldPosition(new T.Vector3());
+            const pt = this.lp(t);
             const collar = cyl(this.wireRoot, pt.x, pt.y - 0.02, pt.z + 0.025, 0.008, 0.03, w.color, 'z');
           }
         }
@@ -1377,7 +1412,7 @@ export class LabScene {
     return this.cableNetwork(t.a, t.b, t.index);
   }
   projectTrace(point) {
-    const p = new T.Vector3(...point).project(this.camera),
+    const p = this.cab.localToWorld(new T.Vector3(...point)).project(this.camera),
       r = this.renderer.domElement.getBoundingClientRect();
     return p.z > -1 && p.z < 1
       ? [r.left + ((p.x + 1) * r.width) / 2, r.top + ((1 - p.y) * r.height) / 2]
@@ -1552,7 +1587,7 @@ export class LabScene {
     this.dragItem = item;
     this.dragPlane = new T.Plane();
     const direction = this.camera.getWorldDirection(new T.Vector3());
-    const origin = this.controls.target.clone().addScaledVector(direction, -0.55);
+    const origin = this.controls.target.clone().addScaledVector(direction, -0.25);
     this.dragPlane.setFromNormalAndCoplanarPoint(direction, origin);
     const terminals = this.terminals,
       hosts = this.hosts;
@@ -1605,7 +1640,10 @@ export class LabScene {
         this.dragRoot.position.copy(point);
         this.dragRoot.quaternion.copy(target.getWorldQuaternion(new T.Quaternion()));
         const normal = new T.Vector3(0, 0, 1).applyQuaternion(this.dragRoot.quaternion);
-        this.dragRoot.position.addScaledVector(normal, this.dragItem.startsWith('body:') ? 0.05 : 0.008);
+        this.dragRoot.position.addScaledVector(
+          normal,
+          (this.dragItem.startsWith('body:') ? 0.05 : 0.008) * CAB_S,
+        );
       }
     }
     this.dirty = true;
@@ -1654,7 +1692,7 @@ export class LabScene {
           true,
         )
         .find(h => h.object.isMesh && this.visibleObject(h.object));
-      if (hit && hit.distance < point.distanceTo(this.camera.position) - 0.035) return;
+      if (hit && hit.distance < point.distanceTo(this.camera.position) - 0.014) return;
       best = { action, point, normal, object: o, distance: d };
     });
     return best;
@@ -1706,7 +1744,7 @@ export class LabScene {
       new T.Vector3(0, 0, 1).applyQuaternion(h.object.parent.getWorldQuaternion(new T.Quaternion()));
     this.toolQuaternion = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), normal);
     this.ghost.quaternion.copy(this.toolQuaternion);
-    this.ghost.position.copy(h.point).addScaledVector(normal, 0.008);
+    this.ghost.position.copy(h.point).addScaledVector(normal, 0.008 * CAB_S);
     this.ghost.visible = true;
     this.dirty = true;
   }
