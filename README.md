@@ -73,3 +73,10 @@ Three.js e seus componentes mantêm a licença em `dist/vendor/THREE-LICENSE.txt
 - Contator, BFC0, relé, botoeiras, sinaleiros, blocos X e fonte em 0,0025 por mm nas três direções (1 mm = 1 mm).
 - Trilho DIN 35 × 7,5 mm; layout refeito sobre o trilho. Cabos, rotas e câmeras em coordenadas do gabinete.
 - A confirmar: bornes P/N da fonte (bloco superior do PSB24), porta (espessura ainda estilizada), canaletas (30 × 30 mm, não 1:1), VR não reverificado.
+
+## v1.5.2 — dimensões reais e cenário enxuto
+
+- Gabinete em chapa de 2 mm (600 × 800 × 250 mm), placa de montagem de 3 mm sobre espaçadores, porta com abas de retorno, maçaneta e dobradiças em escala.
+- Canaletas 40 × 60 mm na placa e 25 × 25 mm no verso da porta; trilho DIN 35 × 7,5 mm; sinaleiros e botões montados sobre a porta de 2 mm, com a cota do CAD GCX.
+- Bancada 1800 × 900 mm a 0,90 m. Cenário reduzido ao que faz sentido numa oficina: sala, janelas, luminárias, quadro com o esquema, avisos e extintor.
+- Liberdade de realismo apenas no cenário e nas etiquetas de legibilidade.

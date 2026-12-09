@@ -284,7 +284,7 @@ export class LabScene {
     container.append(this.hintMarker);
     this.ductCovers = [];
     this.cab = new T.Group();
-    this.cab.position.set(0.196, 0.387, 0.66);
+    this.cab.position.set(0.196, 0.619, 0.364);
     this.cab.scale.setScalar(CAB_S);
     this.scene.add(this.cab);
     this.staticScene();
@@ -331,59 +331,59 @@ export class LabScene {
       this.scene.background = new T.Color('#dfe5e8');
       this.scene.fog = new T.Fog('#dfe5e8', 14, 30);
     }
-    for (const x of [-1.46, 1.85]) {
-      cyl(w, x, 2.8, -0.2, 0.027, 3.4, '#899da8', 'y', 0.7);
-      for (const y of [0.95, 2.3, 3.5]) {
-        box(w, x, y, -0.18, 0.12, 0.035, 0.06, '#9caeb9', 0.7);
-        screw(w, x, y, -0.14, null, false, 0.013);
-      }
-    }
+    /* Bancada de montagem: tampo 1800 × 900 × 40 mm a 0,90 m do piso, estrutura de aço. */
+    box(w, 0, 0.88, 0.7, 1.8, 0.04, 0.9, '#cfd6d9', 0.1);
+    for (const x of [-0.82, 0.82])
+      for (const z of [0.3, 1.1]) box(w, x, 0.43, z, 0.05, 0.86, 0.05, '#4a5760', 0.6);
+    for (const z of [0.3, 1.1]) box(w, 0, 0.8, z, 1.7, 0.04, 0.04, '#4a5760', 0.6);
+    for (const x of [-0.82, 0.82]) box(w, x, 0.8, 0.7, 0.04, 0.04, 0.8, '#4a5760', 0.6);
+    /* Gabinete 600 × 800 × 250 mm em chapa de aço (2 mm): fundo, laterais, topo e base. */
     const cx = -0.49,
       cy = 1.73;
-    box(s, cx, cy, -0.14, 1.53, 2.04, 0.08, '#d0d9df', 0.55);
-    box(s, cx - 0.745, cy, 0.1525, 0.055, 2.04, 0.625, '#b3c1cc', 0.6);
-    box(s, cx + 0.745, cy, 0.1525, 0.055, 2.04, 0.625, '#a4b6c2', 0.6);
-    box(s, cx, cy + 1.0, 0.1525, 1.5, 0.055, 0.625, '#ced8df', 0.6);
-    box(s, cx, cy - 1.0, 0.1525, 1.5, 0.055, 0.625, '#aabcc8', 0.6);
-    box(s, cx, cy, -0.075, 1.36, 1.87, 0.025, '#b8c6ce', 0.65);
-    for (const x of [-1.08, 0.1]) for (const y of [0.88, 2.56]) screw(s, x, y, -0.045, null, false, 0.022);
-    for (const y of [2.08, 0.91]) this.rail(s, -0.5, y, 1.24);
-    for (const x of [-1.16, 0.15]) this.duct(s, x, 1.73, 0.075, 1.72);
-    for (const y of [2.39, 1.12, 0.83]) this.duct(s, -0.505, y, 1.235, 0.075);
+    box(s, cx, cy, -0.157, 1.5, 2.0, 0.006, '#d0d9df', 0.55);
+    box(s, cx - 0.747, cy, 0.1525, 0.006, 2.0, 0.625, '#b3c1cc', 0.6);
+    box(s, cx + 0.747, cy, 0.1525, 0.006, 2.0, 0.625, '#a4b6c2', 0.6);
+    box(s, cx, cy + 0.997, 0.1525, 1.5, 0.006, 0.625, '#ced8df', 0.6);
+    box(s, cx, cy - 0.997, 0.1525, 1.5, 0.006, 0.625, '#aabcc8', 0.6);
+    /* Placa de montagem de aço zincado 576 × 772 × 3 mm sobre quatro espaçadores. */
+    box(s, cx, cy, -0.0663, 1.44, 1.93, 0.0075, '#d9a441', 0.6);
+    for (const x of [-1.18, 0.2])
+      for (const y of [0.795, 2.665]) {
+        cyl(s, x, y, -0.112, 0.008, 0.084, '#9aa5ab', 'z', 0.6);
+        screw(s, x, y, -0.0625, null, false, 0.012);
+      }
+    for (const y of [2.08, 0.91]) this.rail(s, -0.505, y, 1.2);
+    for (const x of [-1.16, 0.15]) this.duct(s, x, 1.73, 0.1, 1.72);
+    for (const y of [2.39, 1.12, 0.83]) this.duct(s, -0.505, y, 1.2, 0.1);
+    /* Porta de chapa de 2 mm com abas de retorno de 16 mm. */
     this.door = new T.Group();
     this.door.position.set(0.29, 1.73, 0.465);
     this.door.rotation.y = this.doorAngle;
     s.add(this.door);
-    box(this.door, -0.75, 0, 0, 1.48, 2.0, 0.045, '#c3d0da', 0.65);
-    for (const x of [-1.46, -0.04]) box(this.door, x, 0, -0.03, 0.025, 1.94, 0.04, '#81959f');
-    for (const y of [-0.96, 0.96]) box(this.door, -0.75, y, -0.03, 1.42, 0.025, 0.04, '#81959f');
-    for (const y of [-0.65, 0.65]) cyl(s, 0.29, 1.73 + y, 0.465, 0.035, 0.15, '#849eae', 'y', 0.8);
-    for (const z of [0.06, -0.06]) {
-      const handle = box(this.door, -1.32, -0.1, z, 0.065, 0.24, 0.06, '#2c414e', 0.3);
+    box(this.door, -0.75, 0, 0, 1.48, 2.0, 0.005, '#c3d0da', 0.65);
+    for (const x of [-1.4875, -0.0125]) box(this.door, x, 0, -0.0225, 0.005, 1.99, 0.04, '#b3c1cc', 0.6);
+    for (const y of [-0.9975, 0.9975]) box(this.door, -0.75, y, -0.0225, 1.47, 0.005, 0.04, '#b3c1cc', 0.6);
+    for (const y of [-0.65, 0.65]) cyl(s, 0.29, 1.73 + y, 0.465, 0.01, 0.25, '#849eae', 'y', 0.8);
+    /* Maçaneta de giro: placa e alavanca. */
+    for (const [z, hh, ww, dd] of [
+      [0.0055, 0.2, 0.07, 0.006],
+      [0.0175, 0.15, 0.03, 0.018],
+    ]) {
+      const handle = box(this.door, -1.32, -0.1, z, ww, hh, dd, '#2c414e', 0.3);
       handle.userData.action = { kind: 'door' };
     }
-    const handleHit = box(this.door, -1.32, -0.1, 0, 0.12, 0.3, 0.2, '#2c414e');
+    const handleHit = box(this.door, -1.32, -0.1, 0.015, 0.1, 0.22, 0.05, '#2c414e');
     handleHit.material = new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
     handleHit.userData.action = { kind: 'door' };
-    label(this.door, 'PORTA', -1.32, -0.3, 0.027, 0.16, 0.04);
-    const rearLabel = label(this.door, 'PORTA', -1.32, -0.3, -0.027, 0.16, 0.04);
+    label(this.door, 'PORTA', -1.32, -0.26, 0.0035, 0.1, 0.03);
+    const rearLabel = label(this.door, 'PORTA', -1.32, -0.26, -0.0035, 0.1, 0.03);
     rearLabel.rotation.y = Math.PI;
-    box(w, 0, 0.62, 0.72, 3.6, 0.1, 1.12, '#a6b9c4', 0.45);
-    for (const x of [-1.55, 1.55]) {
-      box(w, x, 0.29, 0.33, 0.06, 0.6, 0.06, '#526d7c', 0.6);
-      box(w, x, 0.29, 1.1, 0.06, 0.6, 0.06, '#526d7c', 0.6);
-    }
-    box(w, 0, 0.41, 1.13, 3.14, 0.06, 0.05, '#607c8c', 0.6);
-    label(w, 'BANCADA DE MONTAGEM', 0, 0.675, 1.16, 0.65, 0.055, '#365769', '#a6b9c4', -Math.PI / 2);
-    label(w, 'PAINÉIS ELÉTRICOS', 1.85, 1.15, -0.282, 0.42, 0.14, '#385263', '#d8e1de');
-    label(s, 'COMANDO 24 Vcc', -0.5, 2.65, 0.065, 0.35, 0.055);
-    label(this.door, 'PARADA', -1.02, -0.72, 0.027, 0.22, 0.045);
-    label(this.door, 'PARTIDA', -0.49, -0.72, 0.027, 0.22, 0.045);
-    const rearRoute = new T.Group();
-    rearRoute.position.z = -0.115;
-    this.door.add(rearRoute);
-    this.duct(rearRoute, -0.12, 0, 0.06, 1.7);
-    this.duct(rearRoute, -0.68, -0.68, 1.06, 0.06);
+    label(s, 'COMANDO 24 Vcc', -0.5, 2.55, -0.06, 0.24, 0.035);
+    label(this.door, 'PARADA', -1.02, -0.72, 0.0035, 0.22, 0.045);
+    label(this.door, 'PARTIDA', -0.49, -0.72, 0.0035, 0.22, 0.045);
+    /* Canaletas 25 × 25 mm no verso da porta, abertas para o interior. */
+    this.duct(this.door, -0.12, 0, 0.0625, 1.7, { d: 0.0625, flip: true });
+    this.duct(this.door, -0.68, -0.68, 1.06, 0.0625, { d: 0.0625, flip: true });
     this.makeSupply();
     this.makeLamps();
   }
@@ -395,34 +395,37 @@ export class LabScene {
     for (let xx = x - w / 2 + 0.03; xx < x + w / 2; xx += 0.0375)
       box(p, xx, y, -0.0443, 0.0275, 0.0175, 0.004, '#526b78', 0.4);
   }
-  duct(p, x, y, w, h) {
-    // Canaleta aberta: base contínua e dentes nas duas laterais, sem traços sobrepostos.
+  duct(p, x, y, w, h, { z0 = -0.0625, d = 0.15, flip = false } = {}) {
+    // Canaleta aberta (40 × 60 mm na placa): base de 2 mm, parede baixa contínua e dedos nas laterais.
     const g = new T.Group();
     g.userData.action = { kind: 'route' };
-    g.position.set(x, y, 0);
+    g.position.set(x, y, flip ? -0.0025 : 0);
+    if (flip) g.rotation.y = Math.PI;
     p.add(g);
-    const vertical = h > w,
+    const base = flip ? 0 : z0,
+      top = base + d,
+      t = 0.004,
+      vertical = h > w,
       length = vertical ? h : w,
       width = vertical ? w : h;
-    const part = (u, v, z, a, b, d, color) =>
-      vertical ? box(g, u, v, z, a, b, d, color) : box(g, v, u, z, b, a, d, color);
-    part(0, 0, -0.026, width, length, 0.012, '#c3c5bf');
+    const part = (u, v, z, a, b, dd, color) =>
+      vertical ? box(g, u, v, z, a, b, dd, color) : box(g, v, u, z, b, a, dd, color);
+    part(0, 0, base + 0.0025, width, length, 0.005, '#c3c5bf');
     const cover = vertical
-      ? box(g, 0, 0, 0.073, width, length, 0.014, '#c8cac4')
-      : box(g, 0, 0, 0.073, length, width, 0.014, '#c8cac4');
+      ? box(g, 0, 0, top + 0.002, width, length, 0.004, '#c8cac4')
+      : box(g, 0, 0, top + 0.002, length, width, 0.004, '#c8cac4');
     cover.visible = false;
     this.ductCovers.push(cover);
+    const low = Math.min(0.025, d / 2);
     for (const side of [-1, 1]) {
-      part(side * (width / 2 - 0.004), 0, -0.009, 0.008, length, 0.026, '#b6b9b3');
-      for (let k = -length / 2 + 0.012; k < length / 2 - 0.009; k += 0.03) {
-        part(side * (width / 2 - 0.004), k, 0.029, 0.008, 0.018, 0.058, '#c8cac4');
-        part(side * (width / 2 - 0.009), k, 0.059, 0.016, 0.018, 0.005, '#d5d6cf');
-      }
+      part(side * (width / 2 - t / 2), 0, base + low / 2, t, length, low, '#b6b9b3');
+      for (let k = -length / 2 + 0.01; k < length / 2 - 0.005; k += 0.02)
+        part(side * (width / 2 - t / 2), k, (base + low + top) / 2, t, 0.0125, top - base - low, '#c8cac4');
     }
     for (let k = -length / 2 + 0.12; k < length / 2; k += 0.34) {
-      const x = vertical ? 0 : k,
-        y = vertical ? k : 0;
-      screw(g, x, y, -0.015, null, true, 0.01);
+      const xx = vertical ? 0 : k,
+        yy = vertical ? k : 0;
+      screw(g, xx, yy, base + 0.0055, null, true, 0.008);
     }
     batchDuct(g, cover);
   }
@@ -485,15 +488,16 @@ export class LabScene {
         );
         const base = buildWegModel(T, GCX_FLANGE, c => mat(c, 0, 0.55));
         const lamp = buildWegModel(T, GCX_LAMP, c => mat(c, 0, 0.55));
+        /* O corpo do sinaleiro passa pelo furo da porta; o anel de fixação e a base de lâmpada ficam atrás da chapa. */
         for (const m of [head, base, lamp]) {
           m.scale.set(0.0025, 0.0025, 0.0025);
-          m.position.set(x, 0.56, -0.0225);
+          m.position.set(x, 0.56, m === head ? -0.01 : -0.0025);
           this.door.add(m);
         }
         mesh = head.children.find(c => c.material === lensMat);
       }
       this.lampMeshes.push(mesh);
-      label(this.door, 'H' + (i + 1), x, 0.7, 0.031, 0.12, 0.04);
+      label(this.door, 'H' + (i + 1), x, 0.7, 0.0035, 0.12, 0.04);
     }
   }
   resize() {
@@ -519,7 +523,7 @@ export class LabScene {
       this.setDoor(true);
       view([-0.5, 1.1, 1.1], [-0.58, 0.95, 0.06]);
     }
-    if (mode === 'bench') view([1.0, 2.0, 2.6], [0, 0.68, 1.1]);
+    if (mode === 'bench') view([0.9, 1.7, 3.0], [-0.2, 0.7, 1.0]);
     if (mode === 'front') {
       this.setDoor(false);
       view([0.1, 2.05, 3.6], [-0.45, 1.7, 0.4]);
@@ -899,10 +903,10 @@ export class LabScene {
       const m = buildWegModel(T, GCX_FLANGE, (c, role) => mat(c, role === 'latch' ? 0.6 : 0, 0.55));
       m.scale.set(0.0066, 0.0066, 0.0055);
       m.rotation.y = Math.PI;
-      m.position.z = -0.0325;
+      m.position.z = fallbackMode ? -0.0325 : 0;
       g.add(m);
-      this.ghostScrew(g, id, 0, 0.065, 0.09, 0.034, !!r.screws?.[0], 0.024);
-      this.ghostScrew(g, id, 1, 0.065, -0.09, 0.034, !!r.screws?.[1], 0.024);
+      this.ghostScrew(g, id, 0, 0.065, 0.09, 0.092, !!r.screws?.[0], 0.024);
+      this.ghostScrew(g, id, 1, 0.065, -0.09, 0.092, !!r.screws?.[1], 0.024);
       return;
     }
     box(g, 0, 0, 0.037, 0.14, 0.21, 0.05, '#253947');
@@ -916,7 +920,7 @@ export class LabScene {
       const m = buildWegModel(T, GCX_BLOCK, c => mat(c, 0, 0.55));
       m.scale.set(0.0066, 0.0066, 0.0055);
       m.rotation.y = Math.PI;
-      m.position.z = -0.0325;
+      m.position.z = fallbackMode ? -0.0325 : 0;
       m.userData.action = { kind: 'mount', id, op: r.snapped ? 'pull' : 'snap' };
       g.add(m);
       if (this.state.installed.includes(id)) {
@@ -945,10 +949,10 @@ export class LabScene {
         mat(role === 'head' ? (id === 'S0' ? '#b9372f' : '#2f8f64') : c, 0, 0.35),
       );
       m.scale.set(0.0025, 0.0025, 0.0025);
-      m.position.set(x, y, -0.0225);
+      m.position.set(x, y, -0.01);
       m.userData.action = { kind: 'button', id };
       parent.add(m);
-      const zt = -0.0225 + 19.2 * 0.0025 + 0.002;
+      const zt = -0.01 + 19.2 * 0.0025 + 0.002;
       const marks =
         id === 'S0'
           ? [
@@ -957,7 +961,7 @@ export class LabScene {
             ]
           : [box(parent, x, y, zt, 0.012, 0.045, 0.004, '#f4f4f4')];
       marks.forEach(mk => (mk.userData.action = { kind: 'button', id }));
-      label(parent, id, x, y - 0.19, 0.027, 0.11, 0.035);
+      label(parent, id, x, y - 0.19, 0.0035, 0.11, 0.035);
       return;
     }
     const face = cyl(parent, x, y, 0.055, 0.077, 0.045, '#8ba1b0', 'z', 0.8);
@@ -973,7 +977,7 @@ export class LabScene {
           ]
         : [box(parent, x, y, 0.1055, 0.012, 0.045, 0.004, '#f4f4f4')];
     marks.forEach(m => (m.userData.action = { kind: 'button', id }));
-    label(parent, id, x, y - 0.19, 0.027, 0.11, 0.035);
+    label(parent, id, x, y - 0.19, 0.0035, 0.11, 0.035);
   }
   slot(parent, id, x, y, z, w, h, back = false) {
     const g = new T.Group();
@@ -1018,7 +1022,7 @@ export class LabScene {
     }
     for (let i = 0; i < 3; i++) {
       const g = new T.Group();
-      g.position.set([-1.14, -0.75, -0.36][i], 0.56, fallbackMode ? -0.13 : -0.1);
+      g.position.set([-1.14, -0.75, -0.36][i], 0.56, fallbackMode ? -0.13 : -0.08);
       g.rotation.y = Math.PI;
       this.doorParts.add(g);
       if (fallbackMode) {
@@ -1049,12 +1053,13 @@ export class LabScene {
         const x = id === 'S0' ? -1.02 : -0.49;
         if (r.body) {
           const anchor = new T.Group();
-          anchor.position.set(x, -0.37, -0.055);
+          anchor.position.set(x, -0.37, fallbackMode ? -0.055 : -0.0025);
           anchor.rotation.y = Math.PI;
           this.doorParts.add(anchor);
           this.component(anchor, id, new T.Vector3(), r);
           this.buttonFront(id, r);
-        } else this.slot(this.doorParts, id, x, -0.37, -0.075, 0.22, 0.28, true);
+        } else if (fallbackMode) this.slot(this.doorParts, id, x, -0.37, -0.075, 0.22, 0.28, true);
+        else this.slot(this.doorParts, id, x, -0.37, -0.012, 0.075, 0.075, true);
       }
     }
     if (state.pending && state.pending.state.routed) this.makeWireBench(state.pending);
@@ -1199,7 +1204,7 @@ export class LabScene {
     const aa = this.lp(this.terminals[a]),
       bb = this.lp(this.terminals[b]);
     const z = 0.025 + (i % 6) * 0.003;
-    const doorPoint = (x, y, d = -0.1) =>
+    const doorPoint = (x, y, d = -0.04) =>
       this.cab.worldToLocal(this.door.localToWorld(new T.Vector3(x, y, d)));
     const chain = id => {
       const terminal = this.lp(this.terminals[id]);
@@ -1271,7 +1276,7 @@ export class LabScene {
       m.userData.action = { kind: 'wirePath', index: i };
     });
     // Pre-mounted flexible guide and bonding lead follow the door hinge instead of stretching across it.
-    const end = this.cab.worldToLocal(this.door.localToWorld(new T.Vector3(-0.06, -0.62, -0.1)));
+    const end = this.cab.worldToLocal(this.door.localToWorld(new T.Vector3(-0.06, -0.62, -0.04)));
     const loop = [
       new T.Vector3(0.15, 1.12, 0.035),
       new T.Vector3(0.15, 1.06, 0.035),
