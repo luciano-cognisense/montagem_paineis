@@ -584,7 +584,7 @@ export class LabScene {
     this.controls.update();
   }
   terminal(parent, id, x, y, z, owner = null, bare = false) {
-    const pushin = /^X[1-4]_/.test(id);
+    const distribution = /^X[1-4]_/.test(id);
     const g = new T.Group();
     g.position.set(x, y, z);
     parent.add(g);
@@ -592,11 +592,11 @@ export class LabScene {
     if (ghost) {
       /* Terminal sobre um modelo real: só alvo de toque e sede da chave, sem desenhar peça por cima do CAD. */
       const clear = new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
-      const hit = cyl(g, 0, 0, 0.01, 0.032, 0.03, '#000000', 'z', 0);
+      const hit = cyl(g, 0, 0, 0.01, distribution ? 0.016 : 0.032, 0.03, '#000000', 'z', 0);
       hit.material = clear;
       hit.castShadow = false;
       hit.userData.action = { kind: 'terminal', id };
-      if (!pushin) {
+      {
         hit.userData.driverSeat = true;
         hit.userData.fixed = false;
       }
@@ -606,10 +606,7 @@ export class LabScene {
       return g;
     }
     if (!bare) box(g, 0, 0, 0, 0.055, 0.077, 0.035, '#293f4d');
-    if (pushin) {
-      const release = box(g, 0, 0.014, 0.024, 0.025, 0.018, 0.008, '#e48c30');
-      release.userData.action = { kind: 'terminal', id };
-    } else screw(g, 0, 0.014, 0.024, { kind: 'terminal', id }, false, 0.015);
+    screw(g, 0, 0.014, 0.024, { kind: 'terminal', id }, false, 0.015);
     const mouth = cyl(g, 0, -0.022, 0.021, 0.016, 0.009, '#0d222d', 'z', 0.2);
     mouth.userData.action = { kind: 'terminal', id };
     label(
@@ -657,12 +654,17 @@ export class LabScene {
       } else {
         /* Três blocos DINnector DN-T12-A (STEP do AutomationDirect), cada um com duas entradas de condutor. */
         for (let k = 0; k < 3; k++) {
-          const m = buildWegModel(T, DNT12, (c, role) => mat(role === 'body' ? colors[id] : c, 0, 0.5));
+          const m = buildWegModel(T, DNT12, (c, role) => mat(role === 'body' ? '#adb1b3' : c, 0, 0.5));
           m.scale.set(0.0066, 0.0066, 0.0034);
           m.position.set((k - 1) * 0.0345, 0, -0.045);
           g.add(m);
         }
       }
+      // DN-3J2Y pré-instalado, une somente as três posições deste conjunto.
+      const pitch = fallbackMode ? 0.068 : 0.0345;
+      const bridgeZ = fallbackMode ? 0.084 : 0.089;
+      box(g, 0, 0, bridgeZ, pitch*2+0.026, 0.027, 0.01, '#efba23');
+      for(const k of [-1,0,1]) cyl(g,k*pitch,0,bridgeZ+0.006,0.007,0.004,'#807046');
       for (let i = 0; i < 6; i++)
         this.terminal(
           g,
@@ -671,7 +673,7 @@ export class LabScene {
           fallbackMode ? (i < 3 ? 0.053 : -0.038) : i < 3 ? 0.106 : -0.106,
           fallbackMode ? 0.09 : 0.085,
           null,
-          !fallbackMode,
+          fallbackMode ? false : 'ghost',
         );
       if (fallbackMode) {
         const latch = box(g, 0, -0.13, 0.045, 0.075, 0.025, 0.055, r.lock ? '#4e9f87' : '#b59866');
@@ -814,7 +816,7 @@ export class LabScene {
             'ghost',
           );
         }
-        label(g, n, col(i), (k ? -1 : 1) * (row + 0.062), 0.095, 0.05, 0.022, '#243541', '#cbd2d6');
+        label(g, n === 'A1' ? 'A1+' : n === 'A2' ? 'A2−' : n, col(i), (k ? -1 : 1) * (row + 0.062), 0.095, 0.05, 0.022, '#243541', '#cbd2d6');
       }),
     );
     /* Aba da trava do trilho DIN: fica na base do conjunto (sob o relé, quando montado). */
@@ -1200,7 +1202,7 @@ export class LabScene {
   lp(o) {
     return this.cab.worldToLocal(o.getWorldPosition(new T.Vector3()));
   }
-  routePoints(a, b, i = 0) {
+  routePoints(a, b, i = 0, legacy = false) {
     const aa = this.lp(this.terminals[a]),
       bb = this.lp(this.terminals[b]);
     const z = 0.025 + (i % 6) * 0.003;
@@ -1218,6 +1220,19 @@ export class LabScene {
           doorPoint(-0.12, -0.68),
           doorPoint(-0.12, local.y),
           doorPoint(local.x, local.y),
+          terminal,
+        ];
+      }
+      // Entrada pelo rasgo da canaleta que atende a face do borne.
+      if (!legacy && !fallbackMode && /^(F9[5-8]|K13|K23|A1|P|N)$/.test(id)) {
+        const top = !id.startsWith('F');
+        const y = top ? 2.39 : 1.12;
+        const side = terminal.x < -0.505 ? -1.16 : 0.15;
+        return [
+          new T.Vector3(side, 1.12, z),
+          new T.Vector3(side, y, z),
+          new T.Vector3(terminal.x, y, z),
+          new T.Vector3(terminal.x, y, terminal.z + 0.018),
           terminal,
         ];
       }
@@ -1241,7 +1256,7 @@ export class LabScene {
       ];
     };
     const isDoor = id => /^(H|STOP|START)/.test(id);
-    if (!isDoor(a) && !isDoor(b) && !a.startsWith('X') && !b.startsWith('X')) {
+    if ((legacy || fallbackMode) && !isDoor(a) && !isDoor(b) && !a.startsWith('X') && !b.startsWith('X')) {
       const xA = Math.abs(aa.x + 1.16) < Math.abs(aa.x - 0.15) ? -1.16 : 0.15,
         xB = Math.abs(bb.x + 1.16) < Math.abs(bb.x - 0.15) ? -1.16 : 0.15;
       if (xA === xB)
@@ -1256,6 +1271,13 @@ export class LabScene {
     }
     const left = chain(a).reverse(),
       right = chain(b);
+    if (!legacy && !fallbackMode) {
+      // Saídas no mesmo trecho horizontal dispensam a volta pela lateral.
+      const horizontal = points => points.findIndex((p,j) => j > 0 && p.z === z && [0.83,1.12,2.39].includes(p.y) && Math.abs(p.x+1.16)>.001 && Math.abs(p.x-.15)>.001);
+      const start = horizontal([...left].reverse()), finish = horizontal(right);
+      if (start >= 0 && finish >= 0 && left[left.length-1-start].y === right[finish].y)
+        return [...left.slice(0,left.length-start), ...right.slice(finish)].filter((p,j,arr)=>!j||p.distanceTo(arr[j-1])>.0001);
+    }
     return [...left, ...right].filter((p, j, arr) => !j || p.distanceTo(arr[j - 1]) > 0.004);
   }
   redrawWires() {
@@ -1347,10 +1369,10 @@ export class LabScene {
     if (tool === 'driver') for (const child of g.children) child.position.y += 0.07;
     g.rotation.x = Math.PI / 2;
   }
-  cableNetwork(a, b, i = 0) {
-    const p = this.routePoints(a, b, i).map(v => v.toArray()),
+  cableNetwork(a, b, i = 0, legacy = false) {
+    const p = this.routePoints(a, b, i, legacy).map(v => v.toArray()),
       edges = p.slice(1).map((point, j) => ({
-        id: 'route-' + j,
+        id: (legacy ? 'route-' : 'duct2-') + j,
         a: p[j],
         b: point,
         destination: j === p.length - 2,
@@ -1382,7 +1404,7 @@ export class LabScene {
   }
   resolveCablePath(a, b, i, path) {
     if (!path?.length) return this.routePoints(a, b, i);
-    const edges = this.cableNetwork(a, b, i),
+    const edges = this.cableNetwork(a, b, i, path[0]?.edge?.startsWith('route-')),
       points = path
         .map(sample => {
           const edge = edges.find(e => e.id === sample.edge);
@@ -1414,7 +1436,7 @@ export class LabScene {
   }
   traceEdges() {
     const t = this.traceSession;
-    return this.cableNetwork(t.a, t.b, t.index);
+    return this.cableNetwork(t.a, t.b, t.index, t.tracker.path[0]?.edge?.startsWith('route-'));
   }
   projectTrace(point) {
     const p = this.cab.localToWorld(new T.Vector3(...point)).project(this.camera),
@@ -1430,7 +1452,7 @@ export class LabScene {
     const edges = this.traceEdges(),
       w = this.state.pending;
     if (this.traceHint) {
-      const reference = this.routePoints(t.a, t.b, t.index);
+      const reference = this.routePoints(t.a, t.b, t.index, t.tracker.path[0]?.edge?.startsWith('route-'));
       const guide = line(this.traceRoot, reference, '#dfbc54', 0.009);
       guide.material = new T.MeshBasicMaterial({
         color: '#dfbc54',
@@ -1887,7 +1909,7 @@ export class LabScene {
   actionName(a) {
     if (a.kind === 'route') return 'Canaleta · acomodar o condutor no percurso';
     if (a.kind === 'terminal' && a.id.startsWith('X'))
-      return (this.names?.[a.id] || a.id) + ' · push-in, um condutor';
+      return (this.names?.[a.id] || a.id) + ' · DN-T12-A, aperto por parafuso';
     if (a.kind === 'door') return this.doorTarget > 0 ? 'Fechar porta do painel' : 'Abrir porta do painel';
     return a.kind === 'slot'
       ? a.id + ' · ponto de montagem'

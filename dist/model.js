@@ -27,7 +27,7 @@
     return wires.some(w => w[0] === id || w[1] === id);
   }
   function connectionType(id) {
-    return /^X[1-4]_[0-5]$/.test(id) ? 'pushin' : 'screw';
+    return 'screw';
   }
 
   const key = (a, b) => [a, b].sort().join('|');

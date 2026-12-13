@@ -143,9 +143,7 @@ export function cableGuide(s, names, required) {
         ' selecionada. Toque em ' +
         names[target] +
         '. ' +
-        (target.startsWith('X')
-          ? 'Fixação push-in por inserção, sem chave.'
-          : 'Finalize depois o aperto com a chave.'),
+        'Finalize depois o aperto com a chave.',
       action: { kind: 'terminal', id: target },
       focus: terminalView(target),
     };
@@ -162,9 +160,7 @@ export function cableGuide(s, names, required) {
             ' selecionada. Toque no borne ' +
             names[target] +
             ' para inseri-la. ' +
-            (target.startsWith('X')
-              ? 'Ponto push-in: fixe por inserção, sem chave.'
-              : 'Depois finalize o aperto do parafuso com a chave.') +
+            'Depois finalize o aperto do parafuso com a chave.' +
             '',
           action: { kind: 'terminal', id: target },
           focus: terminalView(target),

@@ -391,7 +391,7 @@ export class ImmersiveLab {
       trace = l.traceSession;
     if (trace) {
       const edges = l.traceEdges(),
-        head = new T.Vector3(...trace.tracker.head(edges)),
+        head = l.cab.localToWorld(new T.Vector3(...trace.tracker.head(edges))),
         project = rayProjection(ray.origin.toArray(), ray.direction.toArray()),
         p = project(head.toArray());
       if (p && Math.hypot(...p) < 40) {
@@ -522,7 +522,7 @@ export class ImmersiveLab {
       if (g?.kind === 'trace' && l.traceSession) {
         const t = l.traceSession,
           project = rayProjection(ray.origin.toArray(), ray.direction.toArray()),
-          result = t.tracker.advance([0, 0], l.traceEdges(), project, 25);
+          result = t.tracker.advance([0, 0], l.traceEdges(), p => project(l.cab.localToWorld(new T.Vector3(...p)).toArray()), 18);
         if (result.accepted && time - (this.lastTraceDraw || 0) > 40) {
           this.lastTraceDraw = time;
           l.drawTrace();

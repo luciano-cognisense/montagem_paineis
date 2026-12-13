@@ -10,7 +10,7 @@ assert.ok(
 );
 assert.equal(counts.P, 1);
 assert.equal(counts.N, 1);
-assert.equal(M.connectionType('X1_0'), 'pushin');
+assert.equal(M.connectionType('X1_0'), 'screw');
 assert.equal(M.connectionType('A1'), 'screw');
 assert.equal(M.solve(M.required, { power: true, start: true }).k, true);
 assert.equal(
@@ -50,7 +50,7 @@ assert.equal(
   P.wire(
     state,
     { kind: 'insert', end: 'B', tool: 'hand' },
-    { code: 'C01', requireRoute: true, connection: 'pushin' },
+    { code: 'C01', requireRoute: true, connection: 'screw' },
   ).ok,
   false,
 );
@@ -58,8 +58,10 @@ state = P.wire(state, { kind: 'route', tool: 'hand' }, { code: 'C01', requireRou
 state = P.wire(
   state,
   { kind: 'insert', end: 'B', tool: 'hand' },
-  { code: 'C01', requireRoute: true, connection: 'pushin' },
+  { code: 'C01', requireRoute: true, connection: 'screw' },
 ).state;
+assert.ok(!state.clampB);
+state = P.wire(state, { kind: 'clamp', end: 'B', tool: 'driver' }, { code: 'C01', requireRoute: true }).state;
 assert.equal(state.clampB, true);
 state = P.wire(
   state,
@@ -70,5 +72,5 @@ assert.equal(P.wireComplete(state), false);
 state = P.wire(state, { kind: 'clamp', end: 'A', tool: 'driver' }, { code: 'C01', requireRoute: true }).state;
 assert.equal(P.wireComplete(state), true);
 console.log(
-  'Distribuição industrial: 19 circuitos físicos, um condutor por ponto, blocos isolados, fixação DIN, canaleta obrigatória e conexões push-in/parafuso verificadas.',
+  'Distribuição industrial: 19 circuitos físicos, um condutor por ponto, blocos isolados, fixação DIN, canaleta obrigatória e conexões por parafuso verificadas.',
 );

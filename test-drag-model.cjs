@@ -100,6 +100,20 @@ const { pathToFileURL } = require('node:url');
     assert.equal(lab.ductCovers[0].visible, false);
     lab.ductCovers[0].visible = true;
     assert.equal(duct.children[0].userData.action.kind, 'route');
+    lab.cab = new T.Group();
+    lab.cab.scale.setScalar(0.4);
+    lab.cab.position.set(0.196,0.619,0.364);
+    lab.scene.add(lab.cab);
+    lab.component(lab.cab,'X3',new T.Vector3(-0.52,0.9775,0.01),{body:true});
+    lab.component(lab.cab,'FT1',new T.Vector3(-0.43,1.997,0.016),{body:true});
+    lab.scene.updateMatrixWorld(true);
+    const route = lab.routePoints('F96','X3_0');
+    assert.equal(route[1].y,1.12);
+    assert.equal(route[1].x,route[0].x);
+    assert.ok(route.every(p=>p.x>-1 && p.x<0),'No detour to side ducts');
+    for(let i=0;i<6;i++) assert.ok(lab.terminals['X3_'+i].children.some(m=>m.userData.driverSeat));
+    const old = lab.routePoints('F96','X3_0',0,true);
+    assert.ok(lab.resolveCablePath('F96','X3_0',0,[{edge:'route-0',t:0},{edge:'route-0',t:1}])[1].distanceTo(old[1])<1e-6);
     console.log(
       'Modelos de arraste verificados: geometria compartilhada, projeção do cursor, limpeza e preservação de bornes/peças.',
     );
